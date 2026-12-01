@@ -255,7 +255,9 @@ function DiscordSettings() {
           <a
             className="button button--secondary button--small"
             href={`https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(config.discord)}&scope=applications.commands`}
-            target="_blank"
+            // The app opens no new windows: a plain link there goes to the system browser
+            // (`on_navigation` in apps/desktop), a new tab in a browser.
+            target={isDesktop ? undefined : '_blank'}
             rel="noreferrer"
           >
             {s.commandsAction}
