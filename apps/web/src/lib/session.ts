@@ -12,7 +12,7 @@ import {
   type RoomState,
   type SignalPayload,
 } from '@couchwarp/protocol'
-import type { PacketCounts } from './quality'
+import { type LinkSample, readLinkSample } from './link'
 
 export type EndReason =
   | RejectReason
@@ -77,16 +77,10 @@ export class GuestSession {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message))
   }
 
-  /** Video packets received and lost so far, or null before the video track exists. */
-  async videoPackets(): Promise<PacketCounts | null> {
+  /** How the stream arrives so far (`link.ts`), or null before the video track exists. */
+  async linkSample(): Promise<LinkSample | null> {
     const stats = await this.peer?.getStats()
-    let counts: PacketCounts | null = null
-    stats?.forEach((report: RTCInboundRtpStreamStats) => {
-      if (report.type === 'inbound-rtp' && report.kind === 'video') {
-        counts = { received: report.packetsReceived ?? 0, lost: report.packetsLost ?? 0 }
-      }
-    })
-    return counts
+    return stats ? readLinkSample(stats, performance.now()) : null
   }
 
   sendControl(message: GuestControl): void {

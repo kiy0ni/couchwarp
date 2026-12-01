@@ -19,6 +19,8 @@ export type HostControl =
   | { type: 'input-paused'; paused: boolean }
   /** The game closed on the host's computer; the room waits for it to come back. */
   | { type: 'game-closed'; closed: boolean }
+  /** Every two seconds: the host's share of the latency, from capture to the network. */
+  | { type: 'host-stats'; medianMs: number; p95Ms: number; fps: number; bitrateKbps: number }
 
 export function parseHostControl(text: string): HostControl | null {
   const message = parseObject(text)
@@ -46,6 +48,19 @@ export function parseHostControl(text: string): HostControl | null {
     case 'game-closed':
       return typeof message.closed === 'boolean'
         ? { type: 'game-closed', closed: message.closed }
+        : null
+    case 'host-stats':
+      return isFiniteNumber(message.medianMs) &&
+        isFiniteNumber(message.p95Ms) &&
+        isFiniteNumber(message.fps) &&
+        isInteger(message.bitrateKbps, 0, 1_000_000)
+        ? {
+            type: 'host-stats',
+            medianMs: message.medianMs,
+            p95Ms: message.p95Ms,
+            fps: message.fps,
+            bitrateKbps: message.bitrateKbps,
+          }
         : null
     default:
       return null

@@ -500,13 +500,23 @@ impl Host {
 
     fn send_frame(&mut self, frame: &EncodedFrame) {
         if let Some(delays) = self.delays.record(frame.captured_at.elapsed()) {
+            let bitrate = self.encoder.bitrate();
             let _ = self.events.send(Event::Stats(Stats {
                 fps: delays.fps,
                 median_ms: delays.median_ms,
                 p95_ms: delays.p95_ms,
-                bitrate: self.encoder.bitrate(),
+                bitrate,
                 guests: self.peers.iter().filter(|peer| peer.connected()).count(),
             }));
+            let stats = HostControl::HostStats {
+                median_ms: delays.median_ms,
+                p95_ms: delays.p95_ms,
+                fps: delays.fps,
+                bitrate_kbps: bitrate / 1000,
+            };
+            for peer in self.peers.iter_mut().filter(|peer| peer.connected()) {
+                peer.send_control(&stats);
+            }
         }
         let rtp_ticks = self.clock.rtp_ticks(frame.captured_at);
         for peer in &mut self.peers {

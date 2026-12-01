@@ -15,6 +15,86 @@ const fr: Strings = {
     pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
     seeAll: 'Tout voir',
   },
+  lag: {
+    title: 'Pourquoi ça lag ?',
+    open: 'Pourquoi ?',
+    lead: 'Où passe le temps entre le jeu chez l’hôte et ton écran.',
+    parts: {
+      host: 'Chez l’hôte (capture et encodage)',
+      network: 'Réseau, aller simple',
+      buffer: 'Attente avant décodage',
+      decode: 'Décodage sur ton appareil',
+      rest: 'Affichage et le reste',
+    },
+    total: 'Total',
+    path: 'Chemin',
+    paths: { direct: 'Direct vers l’hôte', relay: 'Par le relais', unknown: 'Inconnu' },
+    jitter: 'Gigue',
+    loss: 'Paquets perdus',
+    decoder: 'Décodeur',
+    hardware: 'matériel',
+    software: 'logiciel',
+    hostUnknown: 'L’hôte utilise une version qui ne donne pas sa part.',
+    waiting: 'Les mesures arrivent avec l’image.',
+    allGood: 'Rien ne cloche : la connexion fait ce qu’elle peut à cette distance.',
+    owners: { you: 'Chez toi', host: 'Chez l’hôte', between: 'Entre vous' },
+    causes: {
+      loss: {
+        title: 'Des paquets se perdent en route',
+        advice:
+          'L’image saute et attend des images clés. Branche un câble si tu peux ; sinon c’est peut-être l’envoi de l’hôte qui sature : il peut baisser le débit dans ses paramètres.',
+      },
+      jitter: {
+        title: 'Les paquets arrivent par à-coups',
+        advice:
+          'C’est souvent un Wi-Fi chargé. Rapproche-toi de la box, passe en 5 GHz, ou coupe les téléchargements en cours.',
+      },
+      relay: {
+        title: 'Le relais fait un détour',
+        advice:
+          'Ton image passe par un serveur relais, qui cache ton adresse à l’hôte. Si vous vous connaissez, l’hôte peut couper « Relais seul » dans les réglages de la partie.',
+      },
+      distance: {
+        title: 'Vous êtes loin l’un de l’autre',
+        advice:
+          'Le réseau met du temps à faire le trajet, même sans souci. Un câble des deux côtés aide un peu ; la distance, elle, reste.',
+      },
+      'host-busy': {
+        title: 'Le PC de l’hôte peine à suivre',
+        advice:
+          'La capture et l’encodage prennent du temps chez l’hôte. Il peut baisser la résolution ou les images par seconde, ou fermer ce qui tourne à côté du jeu.',
+      },
+      decoder: {
+        title: 'Ton appareil décode lentement',
+        advice:
+          'Ferme les autres onglets et applis, ou baisse la résolution avec l’hôte. Sur un portable, branche le chargeur.',
+      },
+      'software-decoder': {
+        title: 'Ton navigateur décode sans la carte graphique',
+        advice:
+          'Active l’accélération matérielle dans les réglages du navigateur, ou essaie Chrome, Edge ou Safari.',
+      },
+      'dropped-frames': {
+        title: 'Ton appareil saute des images',
+        advice:
+          'Il n’arrive pas à tout afficher. Ferme ce qui tourne à côté, quitte le mode économie d’énergie, ou demande 30 images par seconde à l’hôte.',
+      },
+    },
+    testTitle: 'Test de latence',
+    testLead:
+      'Mesure chaque image pendant une minute et donne un rapport à partager. Joue normalement pendant le test : une image immobile ne mesure rien.',
+    testStart: 'Lancer le test',
+    testRunning: (elapsed: number, seconds: number) => `Test en cours… ${elapsed} s sur ${seconds}`,
+    testMedian: 'Médiane',
+    testP95: '95 % des images',
+    testP99: '99 % des images',
+    testPassed: (target: number) => `Sous ${target} ms : l’objectif est tenu.`,
+    testFailed: (target: number) => `Au-dessus de ${target} ms : regarde « Pourquoi ça lag ? ».`,
+    testNoFrames: 'Aucune image mesurée : le navigateur ne donne pas l’heure de capture.',
+    testCopy: 'Copier le rapport',
+    testCopied: 'Rapport copié',
+    testAgain: 'Refaire le test',
+  },
   firewall: {
     title: 'Le pare-feu de Windows bloque tes invités',
     lead: 'Tant que Couchwarp n’est pas autorisé, personne ne peut rejoindre ta partie, même chez toi. Windows demande une fois l’accord administrateur.',
@@ -889,6 +969,86 @@ const en = {
     next: 'Older',
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     seeAll: 'See all',
+  },
+  lag: {
+    title: 'Why is it lagging?',
+    open: 'Why?',
+    lead: 'Where the time goes between the game on the host’s computer and your screen.',
+    parts: {
+      host: 'At the host’s (capture and encoding)',
+      network: 'Network, one way',
+      buffer: 'Waiting before decoding',
+      decode: 'Decoding on your device',
+      rest: 'Display and the rest',
+    },
+    total: 'Total',
+    path: 'Path',
+    paths: { direct: 'Straight to the host', relay: 'Through the relay', unknown: 'Unknown' },
+    jitter: 'Jitter',
+    loss: 'Packets lost',
+    decoder: 'Decoder',
+    hardware: 'hardware',
+    software: 'software',
+    hostUnknown: 'The host runs a version that does not report its share.',
+    waiting: 'Measures come with the picture.',
+    allGood: 'Nothing is wrong: the connection does what it can over this distance.',
+    owners: { you: 'On your side', host: 'On the host’s side', between: 'Between you' },
+    causes: {
+      loss: {
+        title: 'Packets get lost on the way',
+        advice:
+          'The picture skips and waits for keyframes. Plug in a cable if you can; otherwise the host’s upload may be full: they can lower the bitrate in their settings.',
+      },
+      jitter: {
+        title: 'Packets arrive in bursts',
+        advice:
+          'Often a busy Wi-Fi. Move closer to the router, switch to 5 GHz, or pause downloads.',
+      },
+      relay: {
+        title: 'The relay takes a detour',
+        advice:
+          'Your picture goes through a relay server, which hides your address from the host. If you know each other, the host can turn off “Relay only” in the game settings.',
+      },
+      distance: {
+        title: 'You are far from each other',
+        advice:
+          'The network takes time to cover the distance, even when all is well. A cable on both sides helps a little; the distance stays.',
+      },
+      'host-busy': {
+        title: 'The host’s computer struggles to keep up',
+        advice:
+          'Capture and encoding take long at the host’s. They can lower the resolution or the frame rate, or close what runs beside the game.',
+      },
+      decoder: {
+        title: 'Your device decodes slowly',
+        advice:
+          'Close other tabs and apps, or ask the host for a lower resolution. On a laptop, plug in the charger.',
+      },
+      'software-decoder': {
+        title: 'Your browser decodes without the graphics card',
+        advice:
+          'Turn on hardware acceleration in the browser settings, or try Chrome, Edge or Safari.',
+      },
+      'dropped-frames': {
+        title: 'Your device skips frames',
+        advice:
+          'It cannot show them all. Close what runs beside the game, leave power saving mode, or ask the host for 30 frames per second.',
+      },
+    },
+    testTitle: 'Latency test',
+    testLead:
+      'Measures every frame for a minute and gives a report to share. Play normally during the test: a still picture measures nothing.',
+    testStart: 'Start the test',
+    testRunning: (elapsed: number, seconds: number) => `Testing… ${elapsed} s of ${seconds}`,
+    testMedian: 'Median',
+    testP95: '95% of frames',
+    testP99: '99% of frames',
+    testPassed: (target: number) => `Under ${target} ms: the target is met.`,
+    testFailed: (target: number) => `Over ${target} ms: see “Why is it lagging?”.`,
+    testNoFrames: 'No frame measured: the browser does not report capture times.',
+    testCopy: 'Copy the report',
+    testCopied: 'Report copied',
+    testAgain: 'Test again',
   },
   firewall: {
     title: 'Windows’ firewall blocks your guests',

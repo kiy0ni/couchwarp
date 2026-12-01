@@ -141,7 +141,9 @@ Le navigateur lit les manettes par l'API Gamepad. Les manettes Nintendo, PlaySta
 
 ## Mesure de la latence
 
-L'hôte numérote ses images en RTP à 90 kHz depuis une origine dont il donne l'heure Unix (`stream-clock`). Le navigateur compare l'heure de capture déduite du timestamp RTP de chaque image affichée (`requestVideoFrameCallback`) avec l'heure d'affichage, corrigée du décalage d'horloge mesuré par ping sur le canal `control`. Le résultat (médiane et 95e centile sur 5 secondes) s'affiche dans la barre en jeu et dans le menu « Mesures ». L'hôte journalise de son côté le temps de la capture à l'envoi.
+L'hôte numérote ses images en RTP à 90 kHz depuis une origine dont il donne l'heure Unix (`stream-clock`). Le navigateur compare l'heure de capture déduite du timestamp RTP de chaque image affichée (`requestVideoFrameCallback`) avec l'heure d'affichage, corrigée du décalage d'horloge mesuré par ping sur le canal `control`. Le résultat (médiane et 95e centile sur 5 secondes) s'affiche dans la barre en jeu et dans le menu « Mesures ».
+
+L'hôte envoie toutes les deux secondes sa part (`host-stats` : capture jusqu'au réseau, encodage compris, médiane et 95e centile, images par seconde, débit). Chaque seconde, l'invité lit aussi `getStats()` (`lib/link.ts`) : chemin choisi (direct ou relais, d'après les candidats de la paire retenue), aller-retour, gigue, pertes, temps moyen d'attente avant décodage et de décodage, images sautées, décodeur matériel ou non. « Pourquoi ça lag ? » (`lib/diagnosis.ts`) en tire la part de chacun et les causes probables, avec des seuils testés. Le test de latence (`lib/bench.ts`) garde chaque mesure pendant une minute et en fait un rapport JSON ; `tools/bench/latency.mjs` le lance tout seul sur une machine.
 
 ## Protocole partagé
 
@@ -152,4 +154,4 @@ Le protocole existe en Rust (`crates/protocol`) et en TypeScript (`packages/prot
 - Premier test de l'hôte Windows sur un vrai PC, avec VIIPER, la souris et la manette PlayStation ; premier test de l'hôte Linux sur un vrai bureau.
 - Encodeurs matériels sous Windows (NVENC, AMF, Quick Sync) et Linux (VA-API) ; capture Linux par mémoire partagée (MIT-SHM) ou par le portail de partage d'écran pour les fenêtres Wayland natives.
 - Signature des applications (certificat Apple, certificat Windows) pour éviter les avertissements à l'installation.
-- Mesure de latence entre deux réseaux différents, avec relai TURN, une fois le site en ligne.
+- Mesure de latence entre deux réseaux différents (test de latence de l'invité, ou `tools/bench` avec `--relay-only`).

@@ -1,0 +1,13 @@
+{
+  "name": "@couchwarp/bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Latency test bench: a host on this computer, a browser guest, the one-minute test",
+  "scripts": {
+    "latency": "node latency.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.0"
+  }
+}
