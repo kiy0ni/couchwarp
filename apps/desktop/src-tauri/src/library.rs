@@ -174,8 +174,10 @@ fn epic_game(text: &str) -> Option<InstalledGame> {
     })
 }
 
+/// Windows finds both stores without it: the registry for Steam, ProgramData for Epic.
+#[cfg(not(windows))]
 fn home() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+    std::env::var_os("HOME").map(PathBuf::from)
 }
 
 #[cfg(target_os = "macos")]
