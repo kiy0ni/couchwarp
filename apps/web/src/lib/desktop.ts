@@ -94,7 +94,6 @@ export interface InstalledGame {
   id: string
   name: string
   store: 'steam' | 'epic'
-  steamAppId: number | null
   /** Unix seconds. */
   lastPlayed: number | null
 }

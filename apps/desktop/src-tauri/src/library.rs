@@ -16,8 +16,6 @@ pub struct InstalledGame {
     pub id: String,
     pub name: String,
     pub store: &'static str,
-    /// The Steam app id, for its cover.
-    pub steam_app_id: Option<u32>,
     /// Unix seconds, when the store says.
     pub last_played: Option<u64>,
     #[serde(skip)]
@@ -118,7 +116,6 @@ fn steam_game(text: &str) -> Option<InstalledGame> {
         id: format!("steam:{app_id}"),
         name,
         store: "steam",
-        steam_app_id: Some(app_id),
         last_played: text_of(&state, "LastPlayed")
             .and_then(|value| value.parse().ok())
             .filter(|&seconds| seconds > 0),
@@ -166,7 +163,6 @@ fn epic_game(text: &str) -> Option<InstalledGame> {
         id: format!("epic:{app}"),
         name: field("DisplayName")?.to_owned(),
         store: "epic",
-        steam_app_id: None,
         last_played: None,
         launch: format!(
             "com.epicgames.launcher://apps/{namespace}%3A{item_id}%3A{app}?action=launch&silent=true"
