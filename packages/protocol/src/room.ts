@@ -29,7 +29,12 @@ export interface RoomSettings {
   /** Players take turns: by hand, or every `minutes`. */
   hotseat: { mode: HotseatMode; minutes: number }
   admission: Admission
+  /** A player whose latency stays above this, in ms, is warned, then watches. Null: none. */
+  pingLimitMs: number | null
 }
+
+/** The latency limits a host can choose, in ms. */
+export const PING_LIMITS = [60, 90, 120, 160, 200] as const
 
 export const DEFAULT_SETTINGS: RoomSettings = {
   title: '',
@@ -41,6 +46,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   hotseat: { mode: 'off', minutes: 5 },
   // Public or private, no one joins without the host saying yes.
   admission: 'ask',
+  pingLimitMs: null,
 }
 
 export interface Member {
@@ -148,7 +154,11 @@ export function parseSettings(value: unknown): RoomSettings | null {
     !HOTSEAT_MODES.includes(hotseat.mode as HotseatMode) ||
     !isInteger(hotseat.minutes, 1, 60) ||
     // Hosts from before admission send none: the room keeps asking.
-    (settings.admission !== undefined && !ADMISSIONS.includes(settings.admission as Admission))
+    (settings.admission !== undefined && !ADMISSIONS.includes(settings.admission as Admission)) ||
+    // Hosts from before the limit send none: no limit.
+    (settings.pingLimitMs !== undefined &&
+      settings.pingLimitMs !== null &&
+      !isInteger(settings.pingLimitMs, 40, 500))
   ) {
     return null
   }
@@ -160,6 +170,7 @@ export function parseSettings(value: unknown): RoomSettings | null {
     relayOnly: settings.relayOnly,
     hotseat: { mode: hotseat.mode as HotseatMode, minutes: hotseat.minutes },
     admission: (settings.admission as Admission | undefined) ?? 'ask',
+    pingLimitMs: (settings.pingLimitMs as number | null | undefined) ?? null,
   }
 }
 

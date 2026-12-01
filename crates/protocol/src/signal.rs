@@ -24,6 +24,10 @@ pub enum EdgeToHost {
     GuestJoined {
         guest_id: GuestId,
         name: String,
+        /// A phone playing as this guest's controller: its input counts as theirs, and it
+        /// receives no picture.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        companion_of: Option<GuestId>,
     },
     GuestLeft {
         guest_id: GuestId,

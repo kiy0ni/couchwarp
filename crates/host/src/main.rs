@@ -98,6 +98,11 @@ struct Args {
     /// Take turns: a spectator in line gets a seat every this many minutes
     #[arg(long, value_parser = clap::value_parser!(u32).range(1..=60))]
     turn_minutes: Option<u32>,
+
+    /// A player whose picture latency stays above this many milliseconds is warned, then
+    /// watches instead of playing
+    #[arg(long, value_parser = clap::value_parser!(u32).range(40..=500))]
+    ping_limit: Option<u32>,
 }
 
 #[derive(Subcommand)]
@@ -169,6 +174,7 @@ async fn main() -> Result<()> {
             relay_only: args.relay_only,
             admission: args.let_everyone_in.then_some(Admission::Open),
             turn_minutes: args.turn_minutes,
+            ping_limit_ms: args.ping_limit,
         },
     };
     let (events_tx, mut events) = mpsc::unbounded_channel();

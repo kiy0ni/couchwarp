@@ -11,6 +11,12 @@
       "name": "Léa"
     },
     {
+      "type": "guest-joined",
+      "guestId": 7,
+      "name": "Léa",
+      "companionOf": 1
+    },
+    {
       "type": "guest-left",
       "guestId": 1
     },
@@ -45,7 +51,8 @@
             "mode": "off",
             "minutes": 5
           },
-          "admission": "ask"
+          "admission": "ask",
+          "pingLimitMs": null
         },
         "hostName": "Kiyo",
         "members": [
@@ -129,7 +136,8 @@
           "mode": "off",
           "minutes": 5
         },
-        "admission": "friends"
+        "admission": "friends",
+        "pingLimitMs": 120
       }
     },
     {
@@ -232,7 +240,8 @@
             "mode": "off",
             "minutes": 5
           },
-          "admission": "ask"
+          "admission": "ask",
+          "pingLimitMs": null
         },
         "hostName": "Kiyo",
         "members": [
@@ -286,6 +295,10 @@
     {
       "type": "rejected",
       "reason": "kicked"
+    },
+    {
+      "type": "pair-token",
+      "token": "q3Zp1-xY_8bN2mK7vR4tL0aW"
     }
   ],
   "guestToEdge": [
@@ -316,6 +329,9 @@
       "type": "kick",
       "guestId": 3,
       "ban": false
+    },
+    {
+      "type": "pair"
     }
   ],
   "consoleToEdge": [

@@ -188,6 +188,31 @@ describe('managing a room', () => {
     expect(host.received('swap-slots')).toBe(0)
   })
 
+  it('pairs a phone as a guest’s controller, once, and lets it go with the guest', async () => {
+    const { host, code } = await openRoom()
+    const { guest, guestId } = await joined(code, 'Léa')
+    await host.next('guest-joined')
+    guest.send({ type: 'pair' })
+    const { token } = (await guest.next('pair-token')) as unknown as { token: string }
+
+    const phone = await connect(`/api/rooms/${code}/guest?pad=${token}`)
+    const welcome = await phone.next('welcome')
+    expect(await host.next('guest-joined')).toMatchObject({
+      guestId: welcome.guestId,
+      name: 'Léa',
+      companionOf: guestId,
+    })
+    // A phone is no member: the room still has one guest.
+    expect(((await guest.latestState()).members as unknown[]).length).toBe(1)
+
+    const again = await connect(`/api/rooms/${code}/guest?pad=${token}`)
+    expect(await again.next('rejected')).toEqual({ type: 'rejected', reason: 'pairing-expired' })
+
+    guest.socket.close()
+    await expect.poll(() => phone.closeCode).toBe(1000)
+    await host.next('guest-left')
+  })
+
   it('shares chat with everyone in the room', async () => {
     const { host, code } = await openRoom()
     const { guest, guestId } = await joined(code, 'Léa')

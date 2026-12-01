@@ -19,6 +19,8 @@ export type HostControl =
   | { type: 'input-paused'; paused: boolean }
   /** The game closed on the host's computer; the room waits for it to come back. */
   | { type: 'game-closed'; closed: boolean }
+  /** Latency above the host's limit: watching in `secondsLeft`, unless it improves. */
+  | { type: 'ping-warning'; secondsLeft: number | null }
   /** The host paused the game: no picture, no input, until `halted: false`. */
   | { type: 'halted'; halted: boolean }
   /** Every two seconds: the host's share of the latency, from capture to the network. */
@@ -50,6 +52,10 @@ export function parseHostControl(text: string): HostControl | null {
     case 'game-closed':
       return typeof message.closed === 'boolean'
         ? { type: 'game-closed', closed: message.closed }
+        : null
+    case 'ping-warning':
+      return message.secondsLeft === null || isInteger(message.secondsLeft, 0, 255)
+        ? { type: 'ping-warning', secondsLeft: message.secondsLeft as number | null }
         : null
     case 'halted':
       return typeof message.halted === 'boolean' ? { type: 'halted', halted: message.halted } : null

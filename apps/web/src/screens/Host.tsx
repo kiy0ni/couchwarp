@@ -25,6 +25,7 @@ import {
   system,
   type WindowInfo,
 } from '../lib/desktop'
+import { fromRoomSettings, gameKey, hostProfile, rememberHostProfile } from '../lib/game-profiles'
 import { useKnownGame } from '../lib/games'
 import { gameWindow } from '../lib/launch'
 import { usePreferences } from '../lib/preferences'
@@ -196,6 +197,25 @@ function Setup({ lastError }: { lastError: string | null }) {
   const known = useKnownGame(chosen?.app, chosen?.title)
   const [gameTouched, setGameTouched] = useState(false)
   const game = gameTouched || !known ? draft.game : known.name
+  const profile = hostProfile(game)
+  // A game played before brings back what was chosen for it, once per game picked.
+  const [profileFor, setProfileFor] = useState<string | null>(null)
+  const profileKey = gameKey(game)
+  useEffect(() => {
+    const known = hostProfile(profileKey)
+    if (!known) return
+    setDraft((previous) => ({
+      ...previous,
+      title: known.title,
+      maxPlayers: known.maxPlayers,
+      public: known.public,
+      turnMinutes: known.turnMinutes,
+    }))
+    setProfileFor(profileKey)
+  }, [profileKey])
+  const quality = profile
+    ? { fps: profile.fps, maxHeight: profile.maxHeight, bitrate: profile.bitrateMbps }
+    : { fps: prefs.hostFps, maxHeight: prefs.hostMaxHeight, bitrate: prefs.hostBitrate }
   const [error, setError] = useState(lastError)
   const change = (patch: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...patch }))
   const [launching, setLaunching] = useState<Launching | null>(null)
@@ -243,6 +263,18 @@ function Setup({ lastError }: { lastError: string | null }) {
       // Remembering the settings is a convenience.
     }
     setError(null)
+    rememberHostProfile(game, {
+      title: draft.title,
+      maxPlayers: draft.maxPlayers,
+      public: draft.public,
+      turnMinutes: draft.turnMinutes,
+      fps: quality.fps,
+      maxHeight: quality.maxHeight,
+      bitrateMbps: quality.bitrate,
+      admission: profile?.admission ?? null,
+      relayOnly: profile?.relayOnly ?? null,
+      pingLimitMs: profile?.pingLimitMs ?? null,
+    })
     await letGuestsThrough()
     try {
       await desktop.startHosting({
@@ -252,9 +284,12 @@ function Setup({ lastError }: { lastError: string | null }) {
         maxPlayers: draft.maxPlayers,
         public: draft.public && config?.publicRooms === true,
         turnMinutes: draft.turnMinutes,
-        fps: prefs.hostFps,
-        bitrateMbps: prefs.hostBitrate,
-        maxHeight: prefs.hostMaxHeight,
+        fps: quality.fps,
+        bitrateMbps: quality.bitrate,
+        maxHeight: quality.maxHeight,
+        admission: profile?.admission ?? null,
+        relayOnly: profile?.relayOnly ?? false,
+        pingLimitMs: profile?.pingLimitMs ?? null,
         keepAwake: prefs.hostKeepAwake,
         focusLock: prefs.hostFocusLock,
         systemPointer: prefs.hostSystemPointer,
@@ -323,7 +358,11 @@ function Setup({ lastError }: { lastError: string | null }) {
                   aria-describedby="host-game-help"
                 />
                 <p id="host-game-help" className="field__help">
-                  {known && !gameTouched ? t.host.recognised : t.host.gameHelp}
+                  {profileFor === profileKey && profileKey
+                    ? t.host.profileApplied
+                    : known && !gameTouched
+                      ? t.host.recognised
+                      : t.host.gameHelp}
                 </p>
               </div>
               {chosen && <GameCover sources={[known?.header]} />}
@@ -371,7 +410,7 @@ function Setup({ lastError }: { lastError: string | null }) {
             }
           >
             <p className="card card__text">
-              {t.host.quality(prefs.hostMaxHeight, prefs.hostFps, prefs.hostBitrate)}
+              {t.host.quality(quality.maxHeight, quality.fps, quality.bitrate)}
             </p>
           </Section>
           <button type="submit" className="button button--large" disabled={!chosen}>
@@ -578,6 +617,7 @@ function Live({ state }: { state: Extract<HostingState, { state: 'live' }> }) {
         consoleKey={state.consoleKey}
         onEnd={onEnd}
         showClose={false}
+        onSettings={(settings) => rememberHostProfile(settings.game, fromRoomSettings(settings))}
       />
     </Page>
   )

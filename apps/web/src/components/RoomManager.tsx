@@ -5,11 +5,12 @@ import {
   type HotseatMode,
   MAX_PLAYERS,
   MAX_TITLE_LENGTH,
+  PING_LIMITS,
   type RoomSettings,
   type RoomState,
   type Visibility,
 } from '@couchwarp/protocol'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { type ConsoleEnd, ConsoleSession } from '../lib/console-session'
 import { type AnnounceResult, announce } from '../lib/discord'
@@ -31,6 +32,8 @@ interface Props {
   onEnd(reason: ConsoleEnd): void
   /** The desktop app stops the room with its own button. */
   showClose?: boolean
+  /** Each time the room's settings change: the host app keeps them in the game's profile. */
+  onSettings?: (settings: RoomSettings) => void
 }
 
 /**
@@ -38,7 +41,7 @@ interface Props {
  * The key proves this page belongs to the host; the host app gives it in its console link,
  * and the desktop app passes it straight in.
  */
-export function RoomManager({ code, consoleKey: key, onEnd, showClose = true }: Props) {
+export function RoomManager({ code, consoleKey: key, onEnd, showClose = true, onSettings }: Props) {
   const [session, setSession] = useState<ConsoleSession | null>(null)
   const [room, setRoom] = useState<RoomState | null>(null)
   const [chat, setChat] = useState<ChatMessage[]>([])
@@ -55,6 +58,12 @@ export function RoomManager({ code, consoleKey: key, onEnd, showClose = true }: 
   }, [code, key, onEnd])
 
   const command = (message: HostCommand) => session?.command(message)
+  const settings = room?.settings
+  const onSettingsRef = useRef(onSettings)
+  onSettingsRef.current = onSettings
+  useEffect(() => {
+    if (settings) onSettingsRef.current?.(settings)
+  }, [settings])
 
   if (room === null) {
     return (
@@ -340,6 +349,31 @@ function SettingsForm({ room, onSave }: SettingsProps) {
         ]}
         onChange={(admission) => change({ admission })}
       />
+
+      <div className="field">
+        <label className="field__label" htmlFor="ping-limit">
+          {t.console.pingLimitLabel}
+        </label>
+        <select
+          id="ping-limit"
+          className="input"
+          value={draft.pingLimitMs ?? ''}
+          onChange={(event) =>
+            change({ pingLimitMs: event.target.value ? Number(event.target.value) : null })
+          }
+          aria-describedby="ping-limit-help"
+        >
+          <option value="">{t.console.pingLimitNone}</option>
+          {PING_LIMITS.map((limit) => (
+            <option key={limit} value={limit}>
+              {t.console.pingLimitMs(limit)}
+            </option>
+          ))}
+        </select>
+        <p id="ping-limit-help" className="field__help">
+          {t.console.pingLimitHelp}
+        </p>
+      </div>
 
       <Choice<HotseatMode>
         label={t.console.hotseatLabel}

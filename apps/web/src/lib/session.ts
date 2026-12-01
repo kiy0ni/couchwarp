@@ -34,6 +34,8 @@ export interface SessionEvents {
   /** Called once, with a stream that gains the sound track when it arrives. */
   onMedia(stream: MediaStream): void
   onControl(message: HostControl): void
+  /** The code a phone opens to play as this guest's controller (`pair()`). */
+  onPairToken?(token: string): void
   /** Called once. The session is closed by then. */
   onEnd(reason: EndReason): void
 }
@@ -53,12 +55,17 @@ export class GuestSession {
   private ended = false
   private readonly media = new MediaStream()
 
+  /**
+   * `pairing`: this is a phone playing as another guest's controller (the code they
+   * showed). It then asks for no picture and no sound: nothing to decode, no delay.
+   */
   constructor(
     code: string,
     name: string,
     private readonly events: SessionEvents,
+    private readonly pairing: string | null = null,
   ) {
-    this.socket = new WebSocket(roomSocketUrl(code, name))
+    this.socket = new WebSocket(roomSocketUrl(code, name, pairing))
     this.socket.onmessage = (event) => this.onSignal(String(event.data))
     this.socket.onclose = () => {
       // Once the host is reachable over WebRTC, the room server is no longer needed.
@@ -125,6 +132,9 @@ export class GuestSession {
       case 'waiting':
         this.events.onWaiting()
         break
+      case 'pair-token':
+        this.events.onPairToken?.(message.token)
+        break
       case 'host-left':
         this.end('host-left')
         break
@@ -149,9 +159,11 @@ export class GuestSession {
     // Unordered and never retransmitted: a late input state is worse than a lost one.
     this.input = peer.createDataChannel('input', { ordered: false, maxRetransmits: 0 })
 
-    const transceiver = peer.addTransceiver('video', { direction: 'recvonly' })
-    preferBaselineH264(transceiver)
-    peer.addTransceiver('audio', { direction: 'recvonly' })
+    if (this.pairing === null) {
+      const transceiver = peer.addTransceiver('video', { direction: 'recvonly' })
+      preferBaselineH264(transceiver)
+      peer.addTransceiver('audio', { direction: 'recvonly' })
+    }
 
     peer.ontrack = (event) => {
       // Play frames and sound as soon as they are decoded instead of buffering for smoothness.
@@ -202,8 +214,10 @@ export class GuestSession {
   }
 }
 
-function roomSocketUrl(code: string, name: string): string {
+function roomSocketUrl(code: string, name: string, pairing: string | null): string {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
+  if (pairing)
+    return `${scheme}://${location.host}/api/rooms/${code}/guest?pad=${encodeURIComponent(pairing)}`
   return `${scheme}://${location.host}/api/rooms/${code}/guest?name=${encodeURIComponent(name)}`
 }
 

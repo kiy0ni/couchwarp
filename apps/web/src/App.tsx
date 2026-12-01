@@ -15,19 +15,28 @@ import { HostBubble } from './screens/HostBubble'
 import { Join } from './screens/Join'
 import { Legal } from './screens/Legal'
 import { Login, loginModeOf } from './screens/Login'
+import { PadRemote } from './screens/PadRemote'
 import { Play } from './screens/Play'
 import { BadgesPage, Profile } from './screens/Profile'
 import { Settings } from './screens/Settings'
 
-/** A shared link is `/<code>`; the host console is `/<code>/console#key=…`. */
-function parsePath(pathname: string): { code: string | null; isConsole: boolean } {
+/**
+ * A shared link is `/<code>`; the host console is `/<code>/console#key=…`; a phone paired
+ * as a guest's controller opens `/<code>/pad#…`.
+ */
+function parsePath(pathname: string): {
+  code: string | null
+  isConsole: boolean
+  isPad: boolean
+} {
   const [first = '', second, ...rest] = pathname.slice(1).split('/')
   const code = normalizeRoomCode(decodeURIComponent(first))
   const isConsole = second === 'console' && rest.length === 0
-  if (!isRoomCode(code) || (second !== undefined && !isConsole)) {
-    return { code: null, isConsole: false }
+  const isPad = second === 'pad' && rest.length === 0
+  if (!isRoomCode(code) || (second !== undefined && !isConsole && !isPad)) {
+    return { code: null, isConsole: false, isPad: false }
   }
-  return { code, isConsole }
+  return { code, isConsole, isPad }
 }
 
 type Stage =
@@ -37,7 +46,7 @@ type Stage =
 
 export function App() {
   const path = usePath()
-  const { code, isConsole } = parsePath(path)
+  const { code, isConsole, isPad } = parsePath(path)
   const [stage, setStage] = useState<Stage>({ name: 'join' })
 
   // Every new page starts at the join step.
@@ -55,6 +64,8 @@ export function App() {
   if (path === '/bubble' && isDesktop) return <HostBubble />
   if (path === '/terms') return <Legal page="terms" />
   if (path === '/privacy') return <Legal page="privacy" />
+  // The pairing code shown by a guest stands for them: the phone needs no account.
+  if (code && isPad) return <PadRemote code={code} />
   // Everything else needs an account: the sign-in page stands in front, at the address
   // asked for, which shows once signed in (a game's link included).
   if (account === undefined) return <div className="splash" aria-busy="true" />

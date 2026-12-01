@@ -66,6 +66,10 @@ pub struct RoomSettings {
     /// Missing from rooms opened before the host could let people in.
     #[serde(default)]
     pub admission: Admission,
+    /// A player whose picture latency stays above this many milliseconds is warned, then
+    /// becomes a spectator. None: no limit.
+    #[serde(default)]
+    pub ping_limit_ms: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

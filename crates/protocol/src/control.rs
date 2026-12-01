@@ -47,6 +47,9 @@ pub enum HostControl {
     /// The game closed on the host's computer. The room stays open, and the stream comes
     /// back with `closed: false` once the game does.
     GameClosed { closed: bool },
+    /// This guest's latency is above the host's limit: in `seconds_left` they watch instead
+    /// of playing, unless it comes back down. None: back under the limit.
+    PingWarning { seconds_left: Option<u8> },
     /// The host paused the game (its panic shortcut): no picture leaves the host and no
     /// input reaches the game until `halted: false`.
     Halted { halted: bool },

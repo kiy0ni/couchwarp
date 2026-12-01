@@ -4,6 +4,7 @@
  * system browser. Everything here is unavailable, and never called, in a plain browser.
  */
 
+import type { Admission } from '@couchwarp/protocol'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 
@@ -77,6 +78,10 @@ export interface StartRequest {
   autoRelaunch: boolean
   /** The game on the host's Discord profile, with a Join button or not. */
   discord: { clientId: string; joinButton: boolean } | null
+  /** From the game's profile; the room's defaults when null. Ignored before 0.3.0. */
+  admission: Admission | null
+  relayOnly: boolean
+  pingLimitMs: number | null
   /** UDP port for guests, 0 for any. */
   port: number
   stun: string

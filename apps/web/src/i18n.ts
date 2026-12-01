@@ -15,6 +15,17 @@ const fr: Strings = {
     pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
     seeAll: 'Tout voir',
   },
+  remote: {
+    title: 'Manette',
+    connecting: 'Connexion au jeu…',
+    ready: (code: string) => `Manette de la partie ${code}. L’image reste sur l’écran.`,
+    pair: 'Téléphone comme manette',
+    pairTitle: 'Joue avec ton téléphone',
+    pairLead:
+      'Scanne ce code avec l’appareil photo du téléphone : il devient ta manette, et l’image reste ici. Le code sert une fois, pendant 10 minutes.',
+    pairLabel: 'QR code pour appairer un téléphone',
+    close: 'Fermer',
+  },
   seats: {
     title: 'Manettes',
     lead: 'Fais glisser un joueur sur une autre manette pour échanger leurs places.',
@@ -599,6 +610,7 @@ const fr: Strings = {
       'Le jeu s’est fermé. La partie reste ouverte 15 minutes et les invités attendent : relance le jeu, le partage reprend tout seul.',
     relaunch: 'Relancer le jeu',
     relaunching: 'Lancement…',
+    profileApplied: 'Réglages de ta dernière partie de ce jeu repris.',
     gamesTitle: 'Tes jeux',
     gamesLead: 'Lance un jeu : sa fenêtre est choisie toute seule dès qu’elle s’ouvre.',
     gamesFewer: 'Moins',
@@ -716,6 +728,11 @@ const fr: Strings = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code de la partie ${code}`,
     qrHelp: 'À scanner avec l’appareil photo d’un téléphone pour rejoindre.',
+    pingLimitLabel: 'Limite de latence des joueurs',
+    pingLimitNone: 'Aucune',
+    pingLimitMs: (limit: number) => `${limit}\u00a0ms`,
+    pingLimitHelp:
+      'Un joueur qui reste au-dessus est prévenu, puis passe spectateur au bout de 10 secondes. Il reste dans la partie et peut lever la main.',
     announce: 'Annoncer sur Discord',
     announcing: 'Envoi…',
     announced: {
@@ -978,6 +995,8 @@ const fr: Strings = {
     gameClosed:
       'Le jeu s’est fermé chez l’hôte. Reste là : la partie reprend dès qu’il le relance.',
     halted: 'L’hôte a mis la partie en pause. Elle reprend dès qu’il le décide.',
+    pingWarning: (limit: number, seconds: number) =>
+      `Ta latence dépasse la limite de l’hôte (${limit}\u00a0ms). Sans amélioration, tu passes spectateur dans ${seconds}\u00a0s.`,
     menu: 'Menu',
     closeMenu: 'Fermer le menu',
     fullscreen: 'Plein écran',
@@ -1021,6 +1040,8 @@ const fr: Strings = {
       'room-closed': 'L’hôte a fermé la partie.',
       'console-key-invalid': 'Ce lien de console n’est plus valable.',
       refused: 'L’hôte n’a pas accepté ta demande pour cette partie.',
+      'pairing-expired':
+        'Ce code a déjà servi ou a expiré. Demande un nouveau QR code depuis le menu de la partie, sur l’écran.',
       'host-left': 'L’hôte a fermé la partie.',
       'connection-failed':
         'Impossible de joindre le PC de l’hôte. Son réseau ou le tien bloque peut-être les connexions directes.',
@@ -1041,6 +1062,17 @@ const en = {
     next: 'Older',
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     seeAll: 'See all',
+  },
+  remote: {
+    title: 'Controller',
+    connecting: 'Connecting to the game…',
+    ready: (code: string) => `Controller for game ${code}. The picture stays on the screen.`,
+    pair: 'Phone as a controller',
+    pairTitle: 'Play with your phone',
+    pairLead:
+      'Scan this code with the phone’s camera: it becomes your controller, and the picture stays here. The code works once, for 10 minutes.',
+    pairLabel: 'QR code to pair a phone',
+    close: 'Close',
   },
   seats: {
     title: 'Controllers',
@@ -1620,6 +1652,7 @@ const en = {
       'The game closed. The room stays open for 15 minutes and guests wait: start the game again, sharing picks up on its own.',
     relaunch: 'Start the game again',
     relaunching: 'Starting…',
+    profileApplied: 'Settings from your last game of it are back.',
     gamesTitle: 'Your games',
     gamesLead: 'Start a game: its window is picked as soon as it opens.',
     gamesFewer: 'Fewer',
@@ -1736,6 +1769,11 @@ const en = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code of game ${code}`,
     qrHelp: 'Scan it with a phone’s camera to join.',
+    pingLimitLabel: 'Players’ latency limit',
+    pingLimitNone: 'None',
+    pingLimitMs: (limit: number) => `${limit}\u00a0ms`,
+    pingLimitHelp:
+      'A player who stays above it is warned, then watches after 10 seconds. They stay in the game and can raise their hand.',
     announce: 'Announce on Discord',
     announcing: 'Sending…',
     announced: {
@@ -1990,6 +2028,8 @@ const en = {
     gameClosed:
       'The game closed on the host’s computer. Stay here: the game goes on as soon as they start it again.',
     halted: 'The host paused the game. It goes on as soon as they decide.',
+    pingWarning: (limit: number, seconds: number) =>
+      `Your latency is over the host’s limit (${limit}\u00a0ms). Unless it improves, you watch in ${seconds}\u00a0s.`,
     menu: 'Menu',
     closeMenu: 'Close menu',
     fullscreen: 'Full screen',
@@ -2033,6 +2073,8 @@ const en = {
       'room-closed': 'The host closed the game.',
       'console-key-invalid': 'This console link is no longer valid.',
       refused: 'The host did not let you into this game.',
+      'pairing-expired':
+        'This code was used already or has expired. Ask for a new QR code from the game menu, on the screen.',
       'host-left': 'The host closed the game.',
       'connection-failed':
         'Could not reach the host’s PC. Their network or yours may block direct connections.',

@@ -27,6 +27,7 @@ mod pad_keys;
 #[cfg(any(windows, target_os = "linux", test))]
 mod pc_keys;
 mod peer;
+mod ping;
 pub mod platform;
 #[cfg(any(target_os = "linux", test))]
 mod pulse;
@@ -41,4 +42,5 @@ mod video;
 #[cfg(any(windows, test))]
 mod xinput;
 
+pub use couchwarp_protocol::room::Admission;
 pub use host::SettingsRequest;

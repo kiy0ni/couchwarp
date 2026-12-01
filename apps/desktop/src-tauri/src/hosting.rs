@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use couchwarp_host::SettingsRequest;
 use couchwarp_host::game::{RELAUNCH_DELAY, Relaunches};
 use couchwarp_host::platform::capture::{GameWindow, list_windows};
 use couchwarp_host::session::{self, Event, Options};
+use couchwarp_host::{Admission, SettingsRequest};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, oneshot};
@@ -133,6 +133,14 @@ pub struct StartRequest {
     /// Show the game on the host's Discord profile. Pages before 0.3.0 do not say.
     #[serde(default)]
     pub discord: Option<DiscordStatus>,
+    /// From the game's profile: who comes in, the relay, the latency limit. Pages before
+    /// 0.3.0 send none, and the room's defaults apply.
+    #[serde(default)]
+    pub admission: Option<Admission>,
+    #[serde(default)]
+    pub relay_only: bool,
+    #[serde(default)]
+    pub ping_limit_ms: Option<u32>,
     /// UDP port for guests, 0 for any free one.
     pub port: u16,
     pub stun: String,
@@ -169,11 +177,11 @@ impl StartRequest {
                 game: text(self.game.clone()),
                 max_players: self.max_players.map(|players| players.clamp(1, 8)),
                 public: self.public,
-                // Hiding guests' addresses is the room's default; the console changes it.
-                relay_only: false,
-                // Who comes in is chosen in the console, like the relay.
-                admission: None,
+                // Hiding guests' addresses is the room's default; a game's profile may say.
+                relay_only: self.relay_only,
+                admission: self.admission,
                 turn_minutes: self.turn_minutes.map(|minutes| minutes.clamp(1, 60)),
+                ping_limit_ms: self.ping_limit_ms.map(|limit| limit.clamp(40, 500)),
             },
             ..Options::new(server)
         }

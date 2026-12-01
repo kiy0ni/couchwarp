@@ -1478,3 +1478,38 @@ fieldset.touchpad__editor {
 .invite__discord .menu__note {
   margin-top: 0;
 }
+
+/* A phone as the controller (screens/PadRemote.tsx), and the code that pairs it. */
+.remote {
+  position: fixed;
+  inset: 0;
+  background: var(--color-paper);
+  outline: none;
+}
+
+.remote__bar {
+  position: absolute;
+  top: max(var(--space-sm), env(safe-area-inset-top));
+  left: 50%;
+  z-index: calc(var(--z-raised) + 1);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.remote__status {
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.pair__code {
+  display: grid;
+  place-items: center;
+  margin-top: var(--space-md);
+}
+
+.pair__code .qr {
+  width: 14rem;
+  height: 14rem;
+}

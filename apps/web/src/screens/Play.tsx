@@ -7,16 +7,18 @@ import { KeyboardHelp } from '../components/KeyboardHelp'
 import { LatencyTest, WhyLag } from '../components/LagPanel'
 import { MemberList } from '../components/MemberList'
 import { PlayerBadge } from '../components/PlayerBadge'
+import { QrCode } from '../components/QrCode'
 import { ReportDialog, type ReportTarget } from '../components/ReportDialog'
 import { TouchPad } from '../components/TouchPad'
 import { t } from '../i18n'
 import { placeMenu } from '../lib/bubble-menu'
 import { isDesktop } from '../lib/desktop'
 import { ms } from '../lib/format'
+import { rememberTouchPreset, touchPresetFor } from '../lib/game-profiles'
 import { latencyQuality } from '../lib/latency'
 import { startNativeMotion, startPhoneMotion, stopPhoneMotion } from '../lib/motion'
 import type { PadState } from '../lib/pad-state'
-import { preferences, usePreferences } from '../lib/preferences'
+import { preferences, setPreferences, usePreferences } from '../lib/preferences'
 import type { EndReason } from '../lib/session'
 import { useGamepads } from '../lib/use-gamepads'
 import {
@@ -88,6 +90,7 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const surface = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDialogElement>(null)
+  const pairDialog = useRef<HTMLDialogElement>(null)
   const chatDialog = useRef<HTMLDialogElement>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [reporting, setReporting] = useState<ReportTarget | null>(null)
@@ -185,6 +188,21 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
       session?.sendRoom({ type: 'set-pad-type', guestId: myId, padType: wanted })
     }
   }, [myId, myPadType, stream.virtualPads, session])
+  // The touch layout follows the game: the one picked for it last time comes back, and a
+  // layout picked now is remembered for it.
+  const gameName = room?.settings.game ?? ''
+  const presetGame = useRef<string | null>(null)
+  useEffect(() => {
+    const preset = touchPresetFor(gameName)
+    if (preset && preset !== preferences().touchPreset) setPreferences({ touchPreset: preset })
+  }, [gameName])
+  useEffect(() => {
+    if (presetGame.current !== gameName) {
+      presetGame.current = gameName
+      return
+    }
+    rememberTouchPreset(gameName, prefs.touchPreset)
+  }, [gameName, prefs.touchPreset])
   const turnEndsAt = room?.turnEndsAt ?? null
   const now = useNow(turnEndsAt !== null)
   const players = [...stream.slots.values()].sort((a, b) => a - b)
@@ -246,7 +264,22 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
           {pointerLocked ? t.room.mouseLockedHint : t.room.mouseHint}
         </p>
       )}
-      {prefs.connectionWarnings && slow && stream.hasPicture && (
+      {stream.pingWarning !== null && (
+        <p className="play__notice play__notice--warning" role="alert">
+          {t.play.pingWarning(room?.settings.pingLimitMs ?? 0, stream.pingWarning)}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              openMenu()
+              document.getElementById('why-lag')?.scrollIntoView({ block: 'start' })
+            }}
+          >
+            {t.lag.open}
+          </button>
+        </p>
+      )}
+      {prefs.connectionWarnings && slow && stream.hasPicture && stream.pingWarning === null && (
         <p className="play__notice play__notice--warning" role="status">
           {t.play.slowConnection}{' '}
           <button
@@ -318,6 +351,39 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
       </GameBubble>
 
       <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+
+      <dialog
+        ref={pairDialog}
+        className="menu"
+        aria-labelledby="pair-title"
+        onClose={() => surface.current?.focus()}
+      >
+        <h2 id="pair-title" className="menu__title">
+          {t.remote.pairTitle}
+        </h2>
+        <p className="menu__note">{t.remote.pairLead}</p>
+        {stream.pairToken ? (
+          <div className="pair__code">
+            <QrCode
+              text={`${location.origin}/${code}/pad#${stream.pairToken}`}
+              label={t.remote.pairLabel}
+            />
+          </div>
+        ) : (
+          <p className="menu__note" role="status">
+            {t.remote.connecting}
+          </p>
+        )}
+        <div className="menu__actions">
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => pairDialog.current?.close()}
+          >
+            {t.remote.close}
+          </button>
+        </div>
+      </dialog>
 
       <dialog
         ref={chatDialog}
@@ -416,6 +482,21 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
           </div>
         )}
         {keyboardMode === 'pad' && <KeyboardHelp />}
+        {padsPlay && !touchScreen && (
+          <div className="menu__settings">
+            <button
+              type="button"
+              className="button button--secondary button--small"
+              onClick={() => {
+                menu.current?.close()
+                session?.sendRoom({ type: 'pair' })
+                pairDialog.current?.showModal()
+              }}
+            >
+              {t.remote.pair}
+            </button>
+          </div>
+        )}
 
         {room && (
           <>

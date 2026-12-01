@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use crate::net::Sockets;
 use anyhow::Result;
 use couchwarp_protocol::control::{GuestControl, HostControl};
+use couchwarp_protocol::input::TOUCH_PAD;
 use couchwarp_protocol::room::{
     Admission, GuestRole, Hotseat, HotseatMode, PadType, RoomSettings, RoomState, Visibility,
 };
@@ -24,6 +25,7 @@ use crate::audio::AudioPacket;
 use crate::bitrate::{BitrateController, QualityReport};
 use crate::input::{Action, InputRouter, Permissions};
 use crate::peer::{Peer, PeerEvent};
+use crate::ping::{PingGuard, Verdict};
 use crate::platform::{InputSink, frontmost_pid};
 use crate::session::{Event, Stats};
 use crate::signaling::{Room, RoomEvent};
@@ -62,6 +64,8 @@ pub struct SettingsRequest {
     pub relay_only: bool,
     /// Who comes in without the host saying yes; the room's default when `None`.
     pub admission: Option<Admission>,
+    /// The latency limit for players, in ms; none when `None`.
+    pub ping_limit_ms: Option<u32>,
     pub turn_minutes: Option<u32>,
 }
 
@@ -73,6 +77,7 @@ impl SettingsRequest {
             && !self.public
             && !self.relay_only
             && self.admission.is_none()
+            && self.ping_limit_ms.is_none()
             && self.turn_minutes.is_none()
     }
 
@@ -88,6 +93,7 @@ impl SettingsRequest {
             },
             relay_only: self.relay_only || current.relay_only,
             admission: self.admission.unwrap_or(current.admission),
+            ping_limit_ms: self.ping_limit_ms.or(current.ping_limit_ms),
             hotseat: match self.turn_minutes {
                 Some(minutes) => Hotseat {
                     mode: HotseatMode::Timer,
@@ -133,6 +139,8 @@ pub struct Host {
     local_candidates: Vec<Candidate>,
     peers: Vec<Peer>,
     names: HashMap<GuestId, String>,
+    /// Phones playing as another guest's controller (`companion_of`): their input is theirs.
+    companions: HashMap<GuestId, GuestId>,
     /// Which guest drives each player slot, to play their controller as the type they chose.
     slot_owners: HashMap<u8, GuestId>,
     router: InputRouter,
@@ -150,6 +158,8 @@ pub struct Host {
     bitrate: BitrateController,
     signal_out: mpsc::UnboundedSender<HostToEdge>,
     delays: FrameDelays,
+    /// Players whose latency stays above the room's limit.
+    ping: PingGuard,
     /// The latest room state; `None` until the room server sends the first one.
     room_state: Option<RoomState>,
     /// Applied once, over the first room state.
@@ -180,6 +190,7 @@ impl Host {
             local_candidates,
             peers: Vec::new(),
             names: HashMap::new(),
+            companions: HashMap::new(),
             slot_owners: HashMap::new(),
             router: InputRouter::new(!game.focus_lock || in_front(game.pid)),
             sink: {
@@ -198,6 +209,7 @@ impl Host {
             encoder,
             signal_out,
             delays: FrameDelays::default(),
+            ping: PingGuard::default(),
             room_state: None,
             settings_request: (!settings_request.is_empty()).then_some(settings_request),
             thumbnails,
@@ -321,7 +333,7 @@ impl Host {
                 self.prepare_pads();
             }
             PeerEvent::Input(packet) => {
-                let actions = self.router.apply(guest, packet);
+                let actions = self.router.apply(self.player_of(guest), packet);
                 self.carry_out(actions);
             }
             PeerEvent::Control(GuestControl::Ping { t0 }) => {
@@ -340,12 +352,54 @@ impl Host {
                 };
                 let changed = self.bitrate.report(guest, report, Instant::now());
                 self.apply_bitrate(changed);
+                if let Some(latency) = latency_ms {
+                    self.check_ping(guest, latency);
+                }
             }
             PeerEvent::Control(GuestControl::PadRemoved { pad }) => {
-                let actions = self.router.remove_pad(guest, pad);
+                let actions = self.router.remove_pad(self.player_of(guest), pad);
                 self.carry_out(actions);
             }
             PeerEvent::KeyframeWanted => self.encoder.want_keyframe(),
+        }
+    }
+
+    /// Holds a player to the room's latency limit (`ping.rs`): a warning first, then they
+    /// watch instead of playing. Spectators and rooms without a limit are left alone.
+    fn check_ping(&mut self, guest: GuestId, latency_ms: u32) {
+        let Some(state) = &self.room_state else {
+            return;
+        };
+        let playing = state
+            .member(guest)
+            .is_some_and(|member| member.role != GuestRole::Spectator);
+        let Some(limit) = state.settings.ping_limit_ms.filter(|_| playing) else {
+            self.ping.forget(guest);
+            return;
+        };
+        let warning = match self.ping.report(guest, latency_ms, limit, Instant::now()) {
+            Verdict::Fine => return,
+            Verdict::Warn { seconds_left } => Some(seconds_left),
+            Verdict::Cleared => None,
+            Verdict::Remove => {
+                info!(
+                    guest,
+                    latency_ms, limit, "too much latency for too long: the guest now watches"
+                );
+                let watch = HostToEdge::SetRole {
+                    guest_id: guest,
+                    role: GuestRole::Spectator,
+                };
+                if self.signal_out.send(watch).is_err() {
+                    warn!(guest, "the room server is gone: the guest keeps playing");
+                }
+                None
+            }
+        };
+        if let Some(peer) = self.peer(guest) {
+            peer.send_control(&HostControl::PingWarning {
+                seconds_left: warning,
+            });
         }
     }
 
@@ -398,15 +452,29 @@ impl Host {
 
     fn on_room_message(&mut self, message: EdgeToHost) {
         match message {
-            EdgeToHost::GuestJoined { guest_id, name } => {
-                info!(guest = guest_id, %name, "guest joined the room");
+            EdgeToHost::GuestJoined {
+                guest_id,
+                name,
+                companion_of,
+            } => {
+                info!(guest = guest_id, %name, ?companion_of, "guest joined the room");
                 self.names.insert(guest_id, name);
+                if let Some(player) = companion_of {
+                    self.companions.insert(guest_id, player);
+                }
             }
             EdgeToHost::GuestLeft { guest_id } => {
                 info!(guest = guest_id, "guest left the room");
                 self.names.remove(&guest_id);
                 self.peers.retain(|peer| peer.guest_id != guest_id);
-                let actions = self.router.forget_guest(guest_id);
+                self.ping.forget(guest_id);
+                let actions = if self.companions.contains_key(&guest_id) {
+                    let actions = self.drop_input_of(guest_id);
+                    self.companions.remove(&guest_id);
+                    actions
+                } else {
+                    self.router.forget_guest(guest_id)
+                };
                 self.carry_out(actions);
                 let changed = self.bitrate.remove(guest_id);
                 self.apply_bitrate(changed);
@@ -646,7 +714,7 @@ impl Host {
         self.peers.retain(Peer::is_alive);
         for guest in dead {
             info!(guest, "guest connection closed");
-            let actions = self.router.remove_guest(guest);
+            let actions = self.drop_input_of(guest);
             self.carry_out(actions);
             let changed = self.bitrate.remove(guest);
             self.apply_bitrate(changed);
@@ -669,6 +737,20 @@ impl Host {
             .get(&slot)
             .and_then(|guest| self.room_state.as_ref()?.member(*guest))
             .map_or(PadType::Xbox360, |member| member.pad_type)
+    }
+
+    /// Whose input a connection carries: a paired phone plays as its guest.
+    fn player_of(&self, guest: GuestId) -> GuestId {
+        self.companions.get(&guest).copied().unwrap_or(guest)
+    }
+
+    /// A connection is gone: what it held goes. A paired phone held its guest's touch
+    /// controller; the guest's own controllers stay.
+    fn drop_input_of(&mut self, guest: GuestId) -> Vec<Action> {
+        match self.companions.get(&guest) {
+            Some(&player) => self.router.remove_pad(player, TOUCH_PAD),
+            None => self.router.remove_guest(guest),
+        }
     }
 
     fn peer(&mut self, guest: GuestId) -> Option<&mut Peer> {
@@ -702,6 +784,7 @@ mod tests {
                 minutes: 5,
             },
             admission: Admission::Ask,
+            ping_limit_ms: None,
         }
     }
 

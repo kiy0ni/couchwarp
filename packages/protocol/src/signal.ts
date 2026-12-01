@@ -37,11 +37,14 @@ export type RejectReason =
   | 'room-closed'
   | 'console-key-invalid'
   | 'refused'
+  /** A phone's pairing code was used already, or is too old. */
+  | 'pairing-expired'
 
 export type EdgeToHost =
   /** `consoleKey` opens the host console, a page to manage the room from any device. */
   | { type: 'room-created'; code: string; consoleKey: string }
-  | { type: 'guest-joined'; guestId: GuestId; name: string }
+  /** `companionOf`: a phone playing as this guest's controller, without the picture. */
+  | { type: 'guest-joined'; guestId: GuestId; name: string; companionOf?: GuestId }
   | { type: 'guest-left'; guestId: GuestId }
   | { type: 'signal'; from: GuestId; payload: SignalPayload }
   | { type: 'room-state'; state: RoomState }
@@ -65,11 +68,15 @@ export type EdgeToGuest =
   | { type: 'chat'; message: ChatMessage }
   /** At the door: the host has not said yes yet. `welcome` follows once they do. */
   | { type: 'waiting' }
+  /** The code a phone opens to become this guest's controller (`?pad=` on joining). */
+  | { type: 'pair-token'; token: string }
 
 /** Guests send commands too: chat for everyone, the rest only as moderators. */
 export type GuestToEdge =
   | { type: 'signal'; payload: SignalPayload }
   | { type: 'raise-hand'; raised: boolean }
+  /** Asks for a code to pair a phone as this guest's controller. */
+  | { type: 'pair' }
   | HostCommand
 
 export type ConsoleToEdge = { type: 'auth'; key: string } | HostCommand
@@ -93,6 +100,7 @@ const REJECT_REASONS: readonly RejectReason[] = [
   'room-closed',
   'console-key-invalid',
   'refused',
+  'pairing-expired',
 ]
 
 function parsePayload(value: unknown): SignalPayload | null {
@@ -129,6 +137,7 @@ export function parseGuestToEdge(text: string): GuestToEdge | null {
     const payload = parsePayload(message.payload)
     return payload ? { type: 'signal', payload } : null
   }
+  if (message?.type === 'pair') return { type: 'pair' }
   if (message?.type === 'raise-hand') {
     return typeof message.raised === 'boolean'
       ? { type: 'raise-hand', raised: message.raised }
@@ -194,6 +203,10 @@ export function parseEdgeToGuest(text: string): EdgeToGuest | null {
       return { type: 'host-left' }
     case 'waiting':
       return { type: 'waiting' }
+    case 'pair-token':
+      return typeof message.token === 'string' && /^[\w-]{16,64}$/.test(message.token)
+        ? { type: 'pair-token', token: message.token }
+        : null
     default:
       return null
   }

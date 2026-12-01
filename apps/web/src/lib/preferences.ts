@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { HostProfile } from './game-profiles'
 import type { PadLayout } from './pad-layout'
 import type { TouchCustom, TouchPreset } from './touch-layouts'
 
@@ -29,6 +30,8 @@ export interface Preferences {
   /** The touch controller's layout, and what this player changed in each. */
   touchPreset: TouchPreset
   touchCustom: Partial<Record<TouchPreset, TouchCustom>>
+  /** The layout picked for each game (`game-profiles.ts`). */
+  touchPresetByGame: Record<string, TouchPreset>
   /** The phone's own gyroscope moves the touch controller. */
   phoneMotion: boolean
   /** Mouse movement multiplier, 0.25 to 3. */
@@ -59,6 +62,8 @@ export interface Preferences {
   hostDiscordJoin: boolean
   /** A webhook of the host's Discord server, to announce games in one of its channels. */
   discordWebhook: string
+  /** Host app: what was chosen last time for each game (`game-profiles.ts`). */
+  gameProfiles: Record<string, HostProfile>
   /** Host app: UDP port for guests, 0 for any free one. */
   hostPort: number
   /** Host app: STUN server that tells this computer its public address. */
@@ -77,6 +82,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   padLayouts: {},
   touchPreset: 'modern',
   touchCustom: {},
+  touchPresetByGame: {},
   phoneMotion: false,
   mouseSpeed: 1,
   bubble: { x: 0.5, y: 0.02 },
@@ -92,6 +98,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hostDiscordStatus: true,
   hostDiscordJoin: false,
   discordWebhook: '',
+  gameProfiles: {},
   hostPort: 0,
   hostStun: 'stun.cloudflare.com:3478',
 }

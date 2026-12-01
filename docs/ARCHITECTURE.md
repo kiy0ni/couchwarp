@@ -139,6 +139,18 @@ Chaque seconde, l'invité envoie sur le canal `control` sa perte de paquets vid�
 - **Relance** : quand la fenêtre du jeu disparaît, l'appli relance son programme 4 s plus tard (le temps qu'un jeu qui se relance seul revienne), trois fois au plus en dix minutes (`game::Relaunches`).
 - **Pause** (`panic.rs`, extension `tauri-plugin-global-shortcut`) : Ctrl+Alt+P bascule la pause de la session (`session::run` reçoit un canal `halts`). Le routeur relâche tout et ignore les entrées (`InputRouter::set_halted`), l'hôte n'envoie plus d'image et prévient les invités (`halted`) ; la reprise force une image clé.
 
+## Limite de latence
+
+Avec une limite (`pingLimitMs`, réglée dans la console ou `--ping-limit`), l'hôte compare la latence que chaque joueur remonte chaque seconde (`quality`) à la limite (`ping.rs`) : 5 s au-dessus sans rien dire (un à-coup n'est pas un problème), puis un avertissement de 10 s (`ping-warning`, avec les secondes restantes), puis l'hôte le passe spectateur (`set-role`). Il reste dans la partie et peut lever la main. Revenir sous la limite efface l'avertissement.
+
+## Téléphone manette, télé écran
+
+Un invité demande un code d'appairage (`pair`) ; le salon le garde 10 minutes, pour un seul usage (`Meta.pairings`). Le téléphone qui ouvre `/<code>/pad#<code d'appairage>` (sans compte : le code tient lieu d'accord) rejoint avec `?pad=` : il n'est pas membre du salon, ne reçoit ni image ni son (son offre WebRTC n'a que les canaux de données), et l'hôte apprend de qui il est la manette (`guest-joined` avec `companionOf`). L'hôte joue ses commandes comme celles de cet invité ; son départ libère la manette tactile de l'invité, et le départ de l'invité ferme le téléphone.
+
+## Profils de jeu
+
+Sur l'appareil, par nom de jeu (sans casse, accents ni ponctuation, `lib/game-profiles.ts`) : l'hôte retrouve les places, la visibilité, le tour par tour et la qualité de sa dernière partie de ce jeu, et la console y range qui peut entrer, le relais et la limite de latence. Un invité retrouve la disposition de manette tactile choisie pour ce jeu.
+
 ## Places de manette
 
 L'hôte envoie au salon, à chaque changement, qui tient quelle place (`slots`), que l'état du salon reprend. Depuis la console, l'hôte ou un modérateur échange deux places (`swap-slots`) ; le salon transmet à l'hôte, seul à connaître les manettes, dont le routeur remet les deux manettes virtuelles au repos puis échange les places et annonce le nouveau numéro à chaque invité déplacé.

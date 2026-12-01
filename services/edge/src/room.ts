@@ -39,10 +39,13 @@ const HEARTBEAT_MS = 60 * 1000
 const SIGNALS_PER_WINDOW = 400
 const COMMANDS_PER_WINDOW = 40
 const FLOOD_WINDOW_MS = 10 * 1000
+/** How long a code to pair a phone stays valid; it also works only once. */
+const PAIRING_MS = 10 * 60 * 1000
 
 type Peer =
   | { role: 'host' }
-  | { role: 'guest'; guestId: GuestId }
+  /** `companionOf`: a phone paired as that guest's controller, never a member itself. */
+  | { role: 'guest'; guestId: GuestId; companionOf?: GuestId }
   | { role: 'console'; authed: boolean }
 
 /** What every peer receives: the room state, and chat. */
@@ -72,6 +75,7 @@ const CLOSE_CODES: Record<RejectReason, number> = {
   'room-closed': 4412,
   'console-key-invalid': 4401,
   refused: 4413,
+  'pairing-expired': 4414,
 }
 
 interface Meta {
@@ -81,6 +85,8 @@ interface Meta {
   country: string | null
   continent: string | null
   hasThumbnail: boolean
+  /** Codes that pair a phone with a guest, until they expire (Unix ms). */
+  pairings?: Record<string, { owner: GuestId; expires: number }>
 }
 
 /**
@@ -125,10 +131,13 @@ export class Room extends DurableObject<Env> {
         return this.acceptConsole()
       case 'host':
         return arrival ? this.acceptHost(code, arrival) : new Response(null, { status: 400 })
-      case 'guest':
+      case 'guest': {
+        const pairing = url.searchParams.get('pad')
+        if (pairing) return this.acceptCompanion(pairing)
         return arrival
           ? this.acceptGuest(url.searchParams.get('name') ?? '', arrival)
           : new Response(null, { status: 400 })
+      }
       default:
         return new Response('Not found', { status: 404 })
     }
@@ -147,6 +156,8 @@ export class Room extends DurableObject<Env> {
       socket.close(1009, 'message too big')
     } else if (peer.role === 'host') {
       await this.fromHost(socket, model, message)
+    } else if (peer.role === 'guest' && peer.companionOf !== undefined) {
+      this.fromCompanion(socket, peer.guestId, message)
     } else if (peer.role === 'guest') {
       await this.fromGuest(socket, model, peer.guestId, message)
     } else {
@@ -206,10 +217,81 @@ export class Room extends DurableObject<Env> {
       this.hostSocket()?.send(
         json<EdgeToHost>({ type: 'signal', from: guestId, payload: parsed.payload }),
       )
+    } else if (parsed.type === 'pair') {
+      socket.send(json<EdgeToGuest>({ type: 'pair-token', token: this.newPairing(guestId) }))
     } else if (parsed.type === 'raise-hand') {
       if (model.raiseHand(guestId, parsed.raised).ok) await this.changed(model)
     } else {
       await this.command(model, { kind: 'guest', guestId }, parsed)
+    }
+  }
+
+  /** A paired phone only negotiates its connection; it speaks for no one in the room. */
+  private fromCompanion(socket: WebSocket, guestId: GuestId, text: string): void {
+    const parsed = parseGuestToEdge(text)
+    if (parsed?.type !== 'signal') {
+      socket.close(1008, 'invalid message')
+    } else if (!this.signals.admit(String(guestId), Date.now())) {
+      socket.close(1008, 'too many messages')
+    } else {
+      this.hostSocket()?.send(
+        json<EdgeToHost>({ type: 'signal', from: guestId, payload: parsed.payload }),
+      )
+    }
+  }
+
+  /** A single-use code for `owner` to pair a phone, kept with the room's metadata. */
+  private newPairing(owner: GuestId): string {
+    const now = Date.now()
+    const meta = this.meta()
+    const token = randomKey()
+    const pairings = Object.fromEntries(
+      Object.entries(meta.pairings ?? {}).filter(([, pairing]) => pairing.expires > now),
+    )
+    pairings[token] = { owner, expires: now + PAIRING_MS }
+    this.ctx.storage.kv.put('meta', { ...meta, pairings })
+    return token
+  }
+
+  /**
+   * A phone opened a guest's pairing code: it joins as that guest's controller. It is not
+   * a member: it gets what it needs to reach the host, and the host learns whose it is.
+   */
+  private async acceptCompanion(token: string): Promise<Response> {
+    const model = this.load()
+    if (!model || !this.hostSocket()) return rejection('room-not-found')
+    const meta = this.meta()
+    const pairing = meta.pairings?.[token]
+    const owner = pairing && pairing.expires > Date.now() ? model.member(pairing.owner) : undefined
+    if (!owner) return rejection('pairing-expired')
+    const { [token]: _used, ...others } = meta.pairings ?? {}
+    const guestId = meta.nextGuestId
+    this.ctx.storage.kv.put('meta', { ...meta, nextGuestId: guestId + 1, pairings: others })
+
+    const [client, server] = pair()
+    this.ctx.acceptWebSocket(server, [guestTag(guestId), companionTag(owner.id)])
+    server.serializeAttachment({ role: 'guest', guestId, companionOf: owner.id } satisfies Peer)
+    const iceServers = await iceServersFor(this.env)
+    server.send(
+      json<EdgeToGuest>({
+        type: 'welcome',
+        guestId,
+        iceServers,
+        relayOnly:
+          (model.settings.relayOnly || model.settings.visibility === 'public') &&
+          hasRelay(iceServers),
+      }),
+    )
+    this.hostSocket()?.send(
+      json<EdgeToHost>({ type: 'guest-joined', guestId, name: owner.name, companionOf: owner.id }),
+    )
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  /** A guest's paired phones go with them. */
+  private closeCompanions(owner: GuestId): void {
+    for (const socket of this.ctx.getWebSockets(companionTag(owner))) {
+      socket.close(1000, 'the guest left')
     }
   }
 
@@ -378,6 +460,7 @@ export class Room extends DurableObject<Env> {
       if (socket) reject(socket, 'refused')
     }
     if (outcome.kicked !== undefined) {
+      this.closeCompanions(outcome.kicked)
       const kicked = this.guestSocket(outcome.kicked)
       if (kicked) reject(kicked, command.type === 'kick' && command.ban ? 'banned' : 'kicked')
       model.leave(outcome.kicked, now)
@@ -397,6 +480,11 @@ export class Room extends DurableObject<Env> {
     if (peer.role !== 'guest') return
     this.signals.forget(String(peer.guestId))
     this.commands.forget(String(peer.guestId))
+    if (peer.companionOf !== undefined) {
+      this.hostSocket()?.send(json<EdgeToHost>({ type: 'guest-left', guestId: peer.guestId }))
+      return
+    }
+    this.closeCompanions(peer.guestId)
     if (model.isWaiting(peer.guestId)) {
       // Left the door before an answer: the host never heard of them.
       model.leave(peer.guestId, Date.now())
@@ -689,6 +777,10 @@ function randomKey(): string {
 
 async function digest(text: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+}
+
+function companionTag(owner: GuestId): string {
+  return `companion:${owner}`
 }
 
 function guestTag(guestId: GuestId): string {
