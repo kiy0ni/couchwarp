@@ -1,6 +1,6 @@
 //! H.264 for the Windows and Linux hosts. On Windows the graphics card encodes through
 //! Media Foundation when it can (NVIDIA, AMD and Intel all offer an encoder there), and
-//! OpenH264 encodes in software otherwise; Linux uses OpenH264 for now.
+//! OpenH264 encodes in software otherwise; on Linux, VA-API through ffmpeg comes first.
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -184,6 +184,17 @@ fn best_codec(settings: &EncoderSettings) -> Result<Box<dyn Codec>> {
     #[cfg(windows)]
     if std::env::var("COUCHWARP_ENCODER").as_deref() != Ok("software") {
         match super::windows::hardware::HardwareEncoder::new(
+            (settings.width as usize, settings.height as usize),
+            settings.fps,
+            settings.bitrate,
+        ) {
+            Ok(hardware) => return Ok(Box::new(hardware)),
+            Err(error) => info!("{error:#}; encoding in software"),
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if std::env::var("COUCHWARP_ENCODER").as_deref() != Ok("software") {
+        match super::linux::vaapi::VaapiEncoder::new(
             (settings.width as usize, settings.height as usize),
             settings.fps,
             settings.bitrate,
