@@ -4,6 +4,7 @@ import { ChatPanel } from '../components/ChatPanel'
 import { Choice } from '../components/Choice'
 import { GameBubble } from '../components/GameBubble'
 import { KeyboardHelp } from '../components/KeyboardHelp'
+import { LatencyTest, WhyLag } from '../components/LagPanel'
 import { MemberList } from '../components/MemberList'
 import { PlayerBadge } from '../components/PlayerBadge'
 import { ReportDialog, type ReportTarget } from '../components/ReportDialog'
@@ -11,6 +12,7 @@ import { TouchPad } from '../components/TouchPad'
 import { t } from '../i18n'
 import { placeMenu } from '../lib/bubble-menu'
 import { isDesktop } from '../lib/desktop'
+import { ms } from '../lib/format'
 import { latencyQuality } from '../lib/latency'
 import { startNativeMotion, startPhoneMotion, stopPhoneMotion } from '../lib/motion'
 import type { PadState } from '../lib/pad-state'
@@ -39,10 +41,6 @@ async function enterFullscreen(element: HTMLElement): Promise<void> {
   await element.requestFullscreen({ navigationUI: 'hide' })
   // Chromium only: Escape and system shortcuts reach the game instead of the browser.
   await (navigator as KeyboardLockNavigator).keyboard?.lock()
-}
-
-function ms(value: number | null): string {
-  return value === null ? '…' : `${Math.round(value)} ms`
 }
 
 /**
@@ -233,7 +231,18 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
       )}
       {prefs.connectionWarnings && slow && stream.hasPicture && (
         <p className="play__notice play__notice--warning" role="status">
-          {t.play.slowConnection}
+          {t.play.slowConnection}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              openMenu()
+              // The menu is open now; its diagnosis is further down.
+              document.getElementById('why-lag')?.scrollIntoView({ block: 'start' })
+            }}
+          >
+            {t.lag.open}
+          </button>
         </p>
       )}
       {stream.soundBlocked && (
@@ -386,6 +395,8 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
 
         <h2 className="menu__title">{t.play.measuresTitle}</h2>
         <MeasuresList measures={stream.measures} />
+        <WhyLag measures={stream.measures} latencyMs={median} />
+        <LatencyTest bench={stream.bench} onStart={stream.startBench} />
         <div className="menu__actions">
           <button
             type="button"

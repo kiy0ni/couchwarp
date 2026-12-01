@@ -47,4 +47,13 @@ pub enum HostControl {
     /// The game closed on the host's computer. The room stays open, and the stream comes
     /// back with `closed: false` once the game does.
     GameClosed { closed: bool },
+    /// The host's share of the latency, every two seconds: from capture to the network
+    /// (encoding included), median and 95th percentile in milliseconds, the frames per
+    /// second leaving the host, and the bitrate it encodes at.
+    HostStats {
+        median_ms: f64,
+        p95_ms: f64,
+        fps: f64,
+        bitrate_kbps: u32,
+    },
 }

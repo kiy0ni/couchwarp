@@ -1,7 +1,8 @@
 import type { ChatMessage, Member, RoomState } from '@couchwarp/protocol'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { BENCH_SECONDS, BenchRecorder, type BenchReport } from './bench'
 import { ClockSync, captureTime, LatencyWindow } from './latency'
-import { lossPermille, type PacketCounts } from './quality'
+import { type LinkReport, type LinkSample, linkReport } from './link'
 import { type EndReason, GuestSession } from './session'
 
 const PING_MS = 1000
@@ -21,7 +22,17 @@ export interface Measures {
   height: number
   /** False when the browser does not give frame RTP timestamps (picture latency unknown). */
   captureTimeKnown: boolean
+  /** The host's share: capture to network, median ms (`host-stats`). */
+  hostMs: number | null
+  /** How the stream arrived over the last second. */
+  link: LinkReport | null
 }
+
+/** The latency test: running with its progress in seconds, or done with its report. */
+export type Bench =
+  | { state: 'idle' }
+  | { state: 'running'; elapsed: number; seconds: number }
+  | { state: 'done'; report: BenchReport }
 
 const NO_MEASURES: Measures = {
   median: null,
@@ -31,6 +42,8 @@ const NO_MEASURES: Measures = {
   width: 0,
   height: 0,
   captureTimeKnown: true,
+  hostMs: null,
+  link: null,
 }
 
 function unixNow(): number {
@@ -62,6 +75,8 @@ export function useStream(
   const [waiting, setWaiting] = useState(false)
   const [room, setRoom] = useState<RoomState | null>(null)
   const [chat, setChat] = useState<ChatMessage[]>([])
+  const [bench, setBench] = useState<Bench>({ state: 'idle' })
+  const recorder = useRef<BenchRecorder | null>(null)
   const onEndRef = useRef(onEnd)
   useEffect(() => {
     onEndRef.current = onEnd
@@ -73,6 +88,8 @@ export function useStream(
     const frameTimes: number[] = []
     let epochMs: number | null = null
     let captureTimeKnown = true
+    let hostMs: number | null = null
+    let link: LinkReport | null = null
     let pinger = 0
 
     const current = new GuestSession(code, name, {
@@ -116,6 +133,10 @@ export function useStream(
           case 'game-closed':
             setGameClosed(message.closed)
             break
+          case 'host-stats':
+            hostMs = message.medianMs
+            recorder.current?.addHost(message.medianMs)
+            break
         }
       },
       onEnd: (reason) => onEndRef.current(reason),
@@ -130,6 +151,19 @@ export function useStream(
       current.sendControl({ type: 'ping', t0: unixNow() })
     }
 
+    /** Adds a second to a running test, and ends it once it has lasted `BENCH_SECONDS`. */
+    function recordSecond(link: LinkReport, element: HTMLVideoElement | null) {
+      const running = recorder.current
+      if (!running) return
+      running.addSecond(link, element?.videoWidth ?? 0, element?.videoHeight ?? 0)
+      if (running.elapsed < BENCH_SECONDS) {
+        setBench({ state: 'running', elapsed: running.elapsed, seconds: BENCH_SECONDS })
+        return
+      }
+      recorder.current = null
+      setBench({ state: 'done', report: running.report(navigator.userAgent) })
+    }
+
     let frameRequest = 0
     const element = video.current
     const onFrame: VideoFrameRequestCallback = (now, frame) => {
@@ -142,7 +176,9 @@ export function useStream(
       } else if (epochMs !== null && offset !== null) {
         const shownAt = performance.timeOrigin + frame.expectedDisplayTime
         const hostShownAt = shownAt + offset
-        latency.add(hostShownAt - captureTime(frame.rtpTimestamp, epochMs, hostShownAt), shownAt)
+        const ms = hostShownAt - captureTime(frame.rtpTimestamp, epochMs, hostShownAt)
+        latency.add(ms, shownAt)
+        recorder.current?.addFrame(ms)
       }
       frameRequest = element?.requestVideoFrameCallback(onFrame) ?? 0
     }
@@ -165,22 +201,26 @@ export function useStream(
         width: element?.videoWidth ?? 0,
         height: element?.videoHeight ?? 0,
         captureTimeKnown,
+        hostMs,
+        link,
       })
     }, MEASURES_MS)
 
-    let lastPackets: PacketCounts | null = null
+    let lastSample: LinkSample | null = null
     const qualityReporter = window.setInterval(async () => {
-      const packets = await current.videoPackets()
-      if (!packets) return
-      if (lastPackets) {
+      const sample = await current.linkSample()
+      if (!sample) return
+      if (lastSample) {
+        link = linkReport(lastSample, sample)
         const p95 = latency.stats()?.p95
         current.sendControl({
           type: 'quality',
-          lossPermille: lossPermille(lastPackets, packets),
+          lossPermille: link.lossPermille,
           latencyMs: p95 === undefined ? null : Math.round(p95),
         })
+        recordSecond(link, element)
       }
-      lastPackets = packets
+      lastSample = sample
     }, QUALITY_MS)
 
     return () => {
@@ -194,6 +234,11 @@ export function useStream(
       element?.removeEventListener('playing', pictureShown)
     }
   }, [code, name, video])
+
+  const startBench = useCallback(() => {
+    recorder.current = new BenchRecorder()
+    setBench({ state: 'running', elapsed: 0, seconds: BENCH_SECONDS })
+  }, [])
 
   const enableSound = useCallback(() => {
     const element = video.current
@@ -230,5 +275,7 @@ export function useStream(
     enableSound,
     measures,
     forgetPad,
+    bench,
+    startBench,
   }
 }

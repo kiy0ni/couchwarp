@@ -421,7 +421,8 @@ Objectif : répondre à « est-ce qu'on fait au moins aussi bien que moonlight-w
 
 - Fait : hôte Windows (capture WGC, encodage OpenH264, manettes VIIPER, clavier SendInput, son WASAPI, verrou de focus), compilé et testé par l'intégration continue sur Windows.
 - Fait en avance (jalon 1) : son du jeu, clavier joué comme une manette, manette tactile.
-- À faire : premier essai sur `kiyoni` avec VIIPER, banc d'essai moonlight-web pour comparer, encodeurs matériels Windows.
+- Fait le 01/12/2026 : outils de mesure. Test de latence d'une minute chez l'invité, avec rapport à partager ; part de l'hôte envoyée aux invités (`host-stats`) ; « Pourquoi ça lag ? » ; banc d'essai automatique `tools/bench` (mire animée, hôte du dépôt, invité Chromium, direct ou par le relais).
+- À faire : la mesure elle-même entre deux réseaux ; premier essai sur `kiyoni` avec VIIPER ; banc d'essai moonlight-web pour comparer (il faut un hôte Sunshine).
 - **Critère de sortie** : < 40 ms sur Internet entre deux réseaux différents, 2 manettes qui jouent en même temps.
 
 ### Jalon 1 : MVP entre amis (6 à 8 semaines)

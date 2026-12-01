@@ -16,7 +16,24 @@ Hôte et invité sur un MacBook Air M3, fenêtre de 1728 × 1080 à 60 images pa
 | Capture jusqu'à l'affichage (invité)         | 28 ms en médiane, 40 ms pour 95 % des images |
 | Clic sur « Jouer » jusqu'à la première image | 325 ms                                       |
 
-Ces chiffres sont mesurés en local, sans réseau entre les deux. La mesure sur Internet reste à faire (jalon 0b).
+Ces chiffres sont mesurés en local, sans réseau entre les deux.
+
+## Mesurer la latence (jalon 0b)
+
+Le critère du jalon 0b : moins de 40 ms en médiane entre deux réseaux différents. Deux façons de le mesurer.
+
+**Pendant une vraie partie.** L'invité ouvre le menu de la pastille, puis **Test de latence** : chaque image est mesurée pendant une minute, puis un rapport s'affiche (médiane, 95 et 99 % des images, part de l'hôte, chemin direct ou par le relais, pertes, décodeur) avec « Copier le rapport » (JSON). Au-dessus, **Pourquoi ça lag ?** découpe la latence en temps passé chez l'hôte (capture et encodage, envoyé par l'hôte toutes les deux secondes), sur le réseau (la moitié de l'aller-retour), en attente avant décodage, au décodage et au reste, puis nomme ce qui cloche et qui peut y faire quelque chose (`apps/web/src/lib/diagnosis.ts`).
+
+**Sur un seul ordinateur, automatiquement.** `tools/bench/latency.mjs` ouvre une mire qui bouge à chaque image, la partage avec l'hôte compilé du dépôt, rejoint la partie dans Chromium (Playwright) et lance le même test. Il faut un compte : la session se passe avec `--token` (cookie `cw_session`). Le terminal qui le lance doit avoir le droit d'enregistrer l'écran (macOS : Réglages > Confidentialité et sécurité > Enregistrement de l'écran).
+
+```sh
+cargo build --release -p couchwarp-host
+pnpm --filter @couchwarp/bench exec playwright-core install chromium   # une fois
+node tools/bench/latency.mjs --site http://localhost:8787 --token <session> --runs 3
+node tools/bench/latency.mjs --site <site en ligne> --token <session> --relay-only
+```
+
+Avec `--relay-only`, l'image passe par le relais TURN, donc vraiment par Internet, même avec l'hôte et l'invité sur la même machine.
 
 ## Lancer en local
 
