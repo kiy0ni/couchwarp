@@ -18,6 +18,7 @@ use tracing::warn;
 
 use crate::awake::KeepAwake;
 use crate::bubble;
+use crate::presence::{GameActivity, Presence};
 
 /// How long closing the app waits for the room to hear that it closed.
 const FAREWELL: Duration = Duration::from_secs(3);
@@ -129,9 +130,22 @@ pub struct StartRequest {
     /// Start the game again on its own when it closes. Pages before 0.3.0 do not say.
     #[serde(default)]
     pub auto_relaunch: bool,
+    /// Show the game on the host's Discord profile. Pages before 0.3.0 do not say.
+    #[serde(default)]
+    pub discord: Option<DiscordStatus>,
     /// UDP port for guests, 0 for any free one.
     pub port: u16,
     pub stun: String,
+}
+
+/// The host's Discord status during the game.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscordStatus {
+    /// The site's Discord application (`/api/config`).
+    pub client_id: String,
+    /// A "Join" button on the status, for anyone who sees the profile.
+    pub join_button: bool,
 }
 
 impl StartRequest {
@@ -220,6 +234,13 @@ impl Hosting {
         let options = request.options(&server);
         let keep_awake = request.keep_awake;
         let auto_relaunch = request.auto_relaunch;
+        let status = request.discord.clone().map(|discord| StatusPlan {
+            discord,
+            game: request.game.clone().unwrap_or_default().trim().to_owned(),
+            title: request.title.clone().unwrap_or_default().trim().to_owned(),
+            seats: u32::from(request.max_players.unwrap_or(4)) + 1,
+            site: server.clone(),
+        });
         let program = self.program.clone();
         let thread = std::thread::Builder::new()
             .name("host".to_owned())
@@ -236,6 +257,7 @@ impl Hosting {
                         let game = GameProgram {
                             program: found,
                             auto_relaunch,
+                            status,
                         };
                         run(&window, info, options, &server, channels, &publish, game)
                     }
@@ -347,10 +369,39 @@ struct Channels {
     halts: mpsc::UnboundedReceiver<bool>,
 }
 
-/// The shared game's program, and whether to start it again on its own when it closes.
+/// The shared game's program, whether to start it again on its own when it closes, and
+/// what to show on Discord.
 struct GameProgram {
     program: Option<PathBuf>,
     auto_relaunch: bool,
+    status: Option<StatusPlan>,
+}
+
+/// The Discord status to show once the room opens.
+struct StatusPlan {
+    discord: DiscordStatus,
+    game: String,
+    title: String,
+    /// Seats for players, the host included.
+    seats: u32,
+    site: String,
+}
+
+impl StatusPlan {
+    fn activity(&self, code: &str, guests: u32, started: i64) -> GameActivity {
+        GameActivity {
+            game: self.game.clone(),
+            title: self.title.clone(),
+            players: guests + 1,
+            seats: self.seats,
+            started,
+            join_link: self
+                .discord
+                .join_button
+                .then(|| format!("{}/{code}", self.site)),
+            site: self.site.clone(),
+        }
+    }
 }
 
 fn run(
@@ -376,6 +427,15 @@ fn run(
             let mut no_input_permission = false;
             let mut public_needs_account = false;
             let mut relaunches = Relaunches::default();
+            let presence = game
+                .status
+                .as_ref()
+                .map(|plan| (plan, Presence::start(plan.discord.client_id.clone())));
+            let started = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |elapsed| elapsed.as_secs() as i64);
+            let mut room_code = String::new();
+            let mut guests_shown = 0;
             let mut relaunch_at: Option<tokio::time::Instant> = None;
             loop {
                 let event = tokio::select! {
@@ -390,29 +450,44 @@ fn run(
                     }
                 };
                 match event {
-                    Event::Opened { code, console_key } => publish.set(HostingState::Live {
-                        window: info.clone(),
-                        code,
-                        console_key,
-                        stats: None,
-                        no_input_permission,
-                        input_paused: false,
-                        public_needs_account,
-                        game_closed: false,
-                        can_relaunch: game.program.is_some(),
-                        relaunching: false,
-                        halted: false,
-                    }),
-                    Event::Stats(stats) => publish.update(|state| {
-                        if let HostingState::Live { stats: shown, .. } = state {
-                            *shown = Some(StatsView {
-                                fps: stats.fps,
-                                median_ms: stats.median_ms,
-                                bitrate_mbps: f64::from(stats.bitrate) / 1e6,
-                                guests: stats.guests,
-                            });
+                    Event::Opened { code, console_key } => {
+                        if let Some((plan, presence)) = &presence {
+                            presence.show(plan.activity(&code, 0, started));
                         }
-                    }),
+                        room_code.clone_from(&code);
+                        publish.set(HostingState::Live {
+                            window: info.clone(),
+                            code,
+                            console_key,
+                            stats: None,
+                            no_input_permission,
+                            input_paused: false,
+                            public_needs_account,
+                            game_closed: false,
+                            can_relaunch: game.program.is_some(),
+                            relaunching: false,
+                            halted: false,
+                        });
+                    }
+                    Event::Stats(stats) => {
+                        let guests = u32::try_from(stats.guests).unwrap_or(u32::MAX);
+                        if let Some((plan, presence)) = &presence
+                            && guests != guests_shown
+                        {
+                            guests_shown = guests;
+                            presence.show(plan.activity(&room_code, guests, started));
+                        }
+                        publish.update(|state| {
+                            if let HostingState::Live { stats: shown, .. } = state {
+                                *shown = Some(StatsView {
+                                    fps: stats.fps,
+                                    median_ms: stats.median_ms,
+                                    bitrate_mbps: f64::from(stats.bitrate) / 1e6,
+                                    guests: stats.guests,
+                                });
+                            }
+                        });
+                    }
                     Event::InputPermission { allowed } => {
                         no_input_permission = !allowed;
                         publish.update(|state| {

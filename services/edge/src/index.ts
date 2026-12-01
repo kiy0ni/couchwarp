@@ -12,9 +12,11 @@
  * - `/api/friends*`: friends and presence, see `friends.ts`.
  * - `/api/me/profile`, `/api/me/avatar`, `/api/users/:id*`: profiles, see `profiles.ts`.
  * - `/api/admin/*`: report handling, for admins only.
+ * - `/api/discord/*`: slash commands and announcing a game, see `discord.ts`.
  * - `GET /api/games/lookup?q=`: a known game's title and cover, see `games.ts`.
  * - `POST /api/errors`: an error report from the site or the app, see `errors.ts`.
- * - `GET /api/config`: what this server offers, `{ publicRooms, relay, email }`.
+ * - `GET /api/config`: what this server offers, `{ publicRooms, relay, email, discord }`;
+ *   `discord` is the Discord application's id (presence, adding the commands), or null.
  * - `GET /api/downloads`: where to get the desktop app, `{ mac, windows, linux, linuxDeb }`,
  *   null without one.
  * - `/api/updates/*`: the desktop app's update manifest and files, see `updates.ts`.
@@ -32,6 +34,7 @@ import { handleAccounts } from './auth/routes'
 import { currentUser } from './auth/sessions'
 import { cleanUp } from './cleanup'
 import { list } from './directory'
+import { handleDiscord, type RoomInfo } from './discord'
 import { handleErrors } from './errors'
 import { handleFriends } from './friends'
 import { handleGames } from './games'
@@ -98,6 +101,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     (await handleGames(request, env)) ??
     (await handleUpdates(request, env, siteOrigin(request, env))) ??
     (await handleErrors(request, env)) ??
+    (await handleDiscord(request, env, (code) => roomInfo(env, code))) ??
     (await handleAdmin(request, env))
   if (handled) return handled
   if (url.pathname === '/api/host') return openRoom(request, env)
@@ -107,6 +111,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       publicRooms: env.PUBLIC_ROOMS === 'on',
       relay: relayConfigured(env),
       email: mailConfigured(env),
+      discord: env.DISCORD_CLIENT_ID || null,
     })
   }
   if (url.pathname === '/api/downloads') {
@@ -166,6 +171,11 @@ function withHeaders(response: Response, headers: Record<string, string>): Respo
     if (!copy.headers.has(name)) copy.headers.set(name, value)
   }
   return copy
+}
+
+async function roomInfo(env: Env, code: string): Promise<RoomInfo> {
+  const response = await env.ROOMS.getByName(code).fetch(`https://room/${code}/info`)
+  return response.json<RoomInfo>()
 }
 
 /** Salted apart from room bans: only counts how often one place reports. */

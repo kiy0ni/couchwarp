@@ -192,6 +192,7 @@ const PRIVACY: Record<'fr' | 'en', Page> = {
           [
             'Cloudflare héberge le site, les salons, la base de données et le relais réseau.',
             'Discord et Google, seulement si tu te connectes avec eux, selon leurs propres règles.',
+            'Discord encore, si tu annonces une partie dans ton serveur : l’adresse du webhook passe par Couchwarp le temps de l’envoi, sans être gardée ; elle reste sur ton appareil. Le statut « joue à » passe par l’application Discord de ton ordinateur, jamais par nos serveurs.',
           ],
         ],
       },
@@ -270,6 +271,7 @@ const PRIVACY: Record<'fr' | 'en', Page> = {
           [
             'Cloudflare hosts the site, the rooms, the database and the network relay.',
             'Discord and Google, only if you sign in with them, under their own rules.',
+            'Discord again, if you announce a game on your server: the webhook address passes through Couchwarp for the sending, without being kept; it stays on your device. The “playing” status goes through the Discord app on your computer, never through our servers.',
           ],
         ],
       },

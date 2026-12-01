@@ -16,6 +16,7 @@ mod hosting;
 mod library;
 mod motion;
 mod panic;
+mod presence;
 mod updates;
 
 use tauri::utils::config::FrontendDist;

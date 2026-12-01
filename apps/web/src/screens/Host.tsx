@@ -260,6 +260,10 @@ function Setup({ lastError }: { lastError: string | null }) {
         systemPointer: prefs.hostSystemPointer,
         bubble: prefs.hostBubble,
         autoRelaunch: prefs.hostAutoRelaunch,
+        discord:
+          config?.discord && prefs.hostDiscordStatus
+            ? { clientId: config.discord, joinButton: prefs.hostDiscordJoin }
+            : null,
         port: prefs.hostPort,
         stun: prefs.hostStun,
       })

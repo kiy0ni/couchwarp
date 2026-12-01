@@ -1466,3 +1466,15 @@ fieldset.touchpad__editor {
   min-height: 36px;
   padding-block: 0;
 }
+
+.invite__discord {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.invite__discord .menu__note {
+  margin-top: 0;
+}
