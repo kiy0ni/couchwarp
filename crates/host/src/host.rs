@@ -350,6 +350,12 @@ impl Host {
     }
 
     fn carry_out(&mut self, actions: Vec<Action>) {
+        let seats_moved = actions.iter().any(|action| {
+            matches!(
+                action,
+                Action::SlotAssigned { .. } | Action::ReleasePad { .. }
+            )
+        });
         for action in actions {
             match action {
                 Action::SlotAssigned { guest, pad, slot } => {
@@ -382,6 +388,12 @@ impl Host {
                 }
             }
         }
+        if seats_moved {
+            let slots = self.router.seated();
+            if self.signal_out.send(HostToEdge::Slots { slots }).is_err() {
+                debug!("seats not shared, the room server is gone");
+            }
+        }
     }
 
     fn on_room_message(&mut self, message: EdgeToHost) {
@@ -403,6 +415,11 @@ impl Host {
             EdgeToHost::RoomState { state } => self.on_room_state(state),
             EdgeToHost::Chat { message } => info!(from = %message.name, "chat: {}", message.text),
             EdgeToHost::RoomCreated { .. } => debug!("room already open"),
+            EdgeToHost::SwapSlots { from, to } => {
+                info!(from, to, "a player moves to another controller");
+                let actions = self.router.swap_slots(from, to);
+                self.carry_out(actions);
+            }
         }
     }
 
@@ -735,6 +752,7 @@ mod tests {
             turn_ends_at: None,
             public_refused: None,
             relay_available: false,
+            slots: vec![],
         };
         assert_eq!(
             permissions(&state, 1),

@@ -10,6 +10,7 @@ pub mod filter;
 use std::collections::{BTreeSet, HashMap};
 
 use couchwarp_protocol::input::{GamepadState, InputPacket, MotionState, MouseButtons, is_newer};
+use couchwarp_protocol::room::SeatedPad;
 use couchwarp_protocol::signal::GuestId;
 
 use filter::{allowed_buttons, allowed_keys};
@@ -241,6 +242,53 @@ impl InputRouter {
         actions
     }
 
+    /// The host moves a player: the controllers of slots `from` and `to` (1 to 8) swap
+    /// places, either side possibly empty. Both virtual controllers rest first, so nothing
+    /// stays pressed on the old one; each guest moved hears its new number.
+    pub fn swap_slots(&mut self, from: u8, to: u8) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let valid = |slot: u8| (1..=SLOTS).contains(&slot);
+        if from == to || !valid(from) || !valid(to) {
+            return actions;
+        }
+        let (a, b) = (usize::from(from - 1), usize::from(to - 1));
+        for index in [a, b] {
+            if let Some((_, pad)) = self.slots[index] {
+                actions.push(Action::SetPad {
+                    slot: index as u8 + 1,
+                    state: GamepadState {
+                        pad,
+                        ..GamepadState::default()
+                    },
+                });
+            }
+        }
+        self.slots.swap(a, b);
+        for index in [a, b] {
+            let slot = index as u8 + 1;
+            actions.push(match self.slots[index] {
+                Some((guest, pad)) => Action::SlotAssigned { guest, pad, slot },
+                None => Action::ReleasePad { slot },
+            });
+        }
+        actions
+    }
+
+    /// Who plays which player now, for the room to show.
+    pub fn seated(&self) -> Vec<SeatedPad> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, owner)| {
+                owner.map(|(guest_id, pad)| SeatedPad {
+                    slot: index as u8 + 1,
+                    guest_id,
+                    pad,
+                })
+            })
+            .collect()
+    }
+
     pub fn keyboard_paused(&self) -> bool {
         !self.game_focused
     }
@@ -434,6 +482,49 @@ mod tests {
                 }
             }]
         );
+    }
+
+    #[test]
+    fn moving_a_player_swaps_seats_and_rests_both_controllers() {
+        let mut router = router(true);
+        router.apply(1, pad(0, 1, Buttons::A));
+        router.apply(2, pad(0, 1, Buttons::A));
+        let actions = router.swap_slots(1, 4);
+        assert_eq!(
+            actions,
+            [
+                Action::SetPad {
+                    slot: 1,
+                    state: GamepadState {
+                        pad: 0,
+                        ..GamepadState::default()
+                    }
+                },
+                Action::ReleasePad { slot: 1 },
+                Action::SlotAssigned {
+                    guest: 1,
+                    pad: 0,
+                    slot: 4
+                },
+            ]
+        );
+        assert_eq!(
+            router.seated(),
+            [
+                SeatedPad {
+                    slot: 2,
+                    guest_id: 2,
+                    pad: 0
+                },
+                SeatedPad {
+                    slot: 4,
+                    guest_id: 1,
+                    pad: 0
+                }
+            ]
+        );
+        assert!(router.swap_slots(2, 9).is_empty());
+        assert!(router.swap_slots(3, 3).is_empty());
     }
 
     #[test]

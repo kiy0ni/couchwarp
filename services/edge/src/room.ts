@@ -179,6 +179,9 @@ export class Room extends DurableObject<Env> {
       this.guestSocket(parsed.to)?.send(
         json<EdgeToGuest>({ type: 'signal', payload: parsed.payload }),
       )
+    } else if (parsed.type === 'slots') {
+      model.setSlots(parsed.slots)
+      await this.changed(model)
     } else {
       await this.command(model, { kind: 'host' }, parsed)
     }
@@ -347,6 +350,10 @@ export class Room extends DurableObject<Env> {
     }
     if (outcome.closed) {
       await this.close(model)
+      return
+    }
+    if (outcome.swap) {
+      this.hostSocket()?.send(json<EdgeToHost>({ type: 'swap-slots', ...outcome.swap }))
       return
     }
     if (outcome.chat) {

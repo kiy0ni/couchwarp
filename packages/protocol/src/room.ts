@@ -81,6 +81,15 @@ export interface RoomState {
   publicRefused: 'sign-in-required' | 'disabled' | null
   /** Whether a relay is configured on the server; `relayOnly` needs one. */
   relayAvailable: boolean
+  /** Which guest controller plays as which player, as the host last said. */
+  slots: SeatedPad[]
+}
+
+/** Player `slot` (1 to 8) is played by controller `pad` of guest `guestId`. */
+export interface SeatedPad {
+  slot: number
+  guestId: GuestId
+  pad: number
 }
 
 /** What the host, its console or a moderator can ask the room to do. */
@@ -94,6 +103,8 @@ export type HostCommand =
   | { type: 'next-turn' }
   | { type: 'chat'; text: string }
   | { type: 'close' }
+  /** The controllers of player slots `from` and `to` swap places; either may be empty. */
+  | { type: 'swap-slots'; from: number; to: number }
 
 export interface ChatMessage {
   /** Null for the host. */
@@ -199,7 +210,33 @@ export function parseHostCommand(value: unknown): HostCommand | null {
     }
     case 'close':
       return { type: 'close' }
+    case 'swap-slots':
+      return isInteger(command.from, 1, MAX_PLAYERS) &&
+        isInteger(command.to, 1, MAX_PLAYERS) &&
+        command.from !== command.to
+        ? { type: 'swap-slots', from: command.from, to: command.to }
+        : null
     default:
       return null
   }
+}
+
+/** The host's list of seated controllers, each slot once. */
+export function parseSlots(value: unknown): SeatedPad[] | null {
+  if (!Array.isArray(value) || value.length > MAX_PLAYERS) return null
+  const slots: SeatedPad[] = []
+  for (const item of value) {
+    const seat = asObject(item)
+    if (
+      !seat ||
+      !isInteger(seat.slot, 1, MAX_PLAYERS) ||
+      !isInteger(seat.guestId, 0, MAX_GUEST_ID) ||
+      !isInteger(seat.pad, 0, 5) ||
+      slots.some((taken) => taken.slot === seat.slot)
+    ) {
+      return null
+    }
+    slots.push({ slot: seat.slot, guestId: seat.guestId, pad: seat.pad })
+  }
+  return slots
 }

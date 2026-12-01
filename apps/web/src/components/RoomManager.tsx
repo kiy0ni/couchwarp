@@ -19,6 +19,7 @@ import { DoorRequests } from './DoorRequests'
 import { MemberList } from './MemberList'
 import { QrCode } from './QrCode'
 import { ReportDialog, type ReportTarget } from './ReportDialog'
+import { Seats } from './Seats'
 
 const CHAT_KEPT = 100
 
@@ -74,6 +75,7 @@ export function RoomManager({ code, consoleKey: key, onEnd, showClose = true }: 
             onCommand={command}
             onReport={(member) => setReporting({ code, guestId: member.id, name: member.name })}
           />
+          <Seats room={room} onCommand={command} />
           {room.settings.hotseat.mode !== 'off' && <Queue room={room} onCommand={command} />}
         </section>
 

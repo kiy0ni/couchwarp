@@ -25,6 +25,8 @@ fn main() {
         "set_bubble_notice",
         "relaunch_game",
         "set_halted",
+        "installed_games",
+        "launch_game",
         "show_main_window",
         "update_available",
         "install_update",

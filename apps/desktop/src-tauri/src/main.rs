@@ -13,6 +13,7 @@ mod controllers;
 mod crash;
 mod firewall;
 mod hosting;
+mod library;
 mod motion;
 mod panic;
 mod updates;
@@ -88,6 +89,8 @@ fn main() {
             commands::set_bubble_notice,
             commands::relaunch_game,
             commands::set_halted,
+            library::installed_games,
+            library::launch_game,
             commands::show_main_window,
             commands::update_available,
             commands::install_update,

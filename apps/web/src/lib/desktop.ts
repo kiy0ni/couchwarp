@@ -80,6 +80,16 @@ export interface StartRequest {
   stun: string
 }
 
+/** A game installed through a store, that the app can start. */
+export interface InstalledGame {
+  id: string
+  name: string
+  store: 'steam' | 'epic'
+  steamAppId: number | null
+  /** Unix seconds. */
+  lastPlayed: number | null
+}
+
 /** One input report of a PlayStation or Switch controller, as WebHID would give it. */
 export interface NativeReport {
   vendorId: number
@@ -123,6 +133,10 @@ export const desktop = {
   stopHosting: () => invoke<void>('stop_hosting'),
   /** Starts the shared game again after it closed; hosting picks up its new window. */
   relaunchGame: () => invoke<void>('relaunch_game'),
+  /** Games installed through Steam and Epic, last played first. */
+  installedGames: () => invoke<InstalledGame[]>('installed_games'),
+  /** Starts an installed game through its store. */
+  launchGame: (id: string) => invoke<void>('launch_game', { id }),
   /** Pauses (`true`) or resumes the game: the panic button. */
   setHalted: (halted: boolean) => invoke<void>('set_halted', { halted }),
   onHosting: (handler: (state: HostingState) => void) =>

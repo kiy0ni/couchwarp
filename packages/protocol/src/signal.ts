@@ -3,7 +3,14 @@
  * The Rust side of the host messages: `crates/protocol/src/signal.rs`.
  */
 
-import { type ChatMessage, type HostCommand, parseHostCommand, type RoomState } from './room'
+import {
+  type ChatMessage,
+  type HostCommand,
+  parseHostCommand,
+  parseSlots,
+  type RoomState,
+  type SeatedPad,
+} from './room'
 import { asObject, isInteger, parseObject } from './validate'
 
 export type GuestId = number
@@ -39,8 +46,14 @@ export type EdgeToHost =
   | { type: 'signal'; from: GuestId; payload: SignalPayload }
   | { type: 'room-state'; state: RoomState }
   | { type: 'chat'; message: ChatMessage }
+  /** Move a player: the controllers of these two slots swap places. */
+  | { type: 'swap-slots'; from: number; to: number }
 
-export type HostToEdge = { type: 'signal'; to: GuestId; payload: SignalPayload } | HostCommand
+export type HostToEdge =
+  | { type: 'signal'; to: GuestId; payload: SignalPayload }
+  /** Which guest controller plays as which player, each time it changes. */
+  | { type: 'slots'; slots: SeatedPad[] }
+  | HostCommand
 
 export type EdgeToGuest =
   /** `relayOnly`: connect through the relay only, so the host never sees this address. */
@@ -136,6 +149,10 @@ export function parseConsoleToEdge(text: string): ConsoleToEdge | null {
 
 export function parseHostToEdge(text: string): HostToEdge | null {
   const message = parseObject(text)
+  if (message?.type === 'slots') {
+    const slots = parseSlots(message.slots)
+    return slots ? { type: 'slots', slots } : null
+  }
   if (message?.type !== 'signal') return parseHostCommand(message)
   if (!isInteger(message.to, 0, MAX_GUEST_ID)) return null
   const payload = parsePayload(message.payload)

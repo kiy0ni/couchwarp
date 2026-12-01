@@ -83,7 +83,14 @@
         ],
         "turnEndsAt": null,
         "publicRefused": null,
-        "relayAvailable": false
+        "relayAvailable": false,
+        "slots": [
+          {
+            "slot": 1,
+            "guestId": 1,
+            "pad": 0
+          }
+        ]
       }
     },
     {
@@ -94,6 +101,11 @@
         "text": "On lance ?",
         "at": 1763540000000
       }
+    },
+    {
+      "type": "swap-slots",
+      "from": 1,
+      "to": 3
     }
   ],
   "hostToEdge": [
@@ -156,6 +168,26 @@
     },
     {
       "type": "close"
+    },
+    {
+      "type": "slots",
+      "slots": [
+        {
+          "slot": 1,
+          "guestId": 1,
+          "pad": 0
+        },
+        {
+          "slot": 2,
+          "guestId": 4,
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "type": "swap-slots",
+      "from": 2,
+      "to": 1
     }
   ],
   "edgeToGuest": [
@@ -238,7 +270,8 @@
         ],
         "turnEndsAt": null,
         "publicRefused": null,
-        "relayAvailable": false
+        "relayAvailable": false,
+        "slots": []
       }
     },
     {

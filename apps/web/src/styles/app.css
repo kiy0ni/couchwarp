@@ -945,7 +945,7 @@ select.input {
 
 .invite {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-xs);
 }
 
@@ -1421,4 +1421,48 @@ fieldset.touchpad__editor {
 
 .touchpad__editor-row .actions {
   justify-content: flex-end;
+}
+
+/* Seats: one row per player slot, dragged onto each other to swap. */
+.seats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+}
+
+.seat[draggable="true"] {
+  cursor: grab;
+}
+
+.seat[data-over] {
+  border-color: var(--color-focus);
+}
+
+.seat__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.seat__name[data-empty] {
+  color: var(--color-muted);
+}
+
+.seat .input {
+  width: auto;
+  min-height: 36px;
+  padding-block: 0;
 }

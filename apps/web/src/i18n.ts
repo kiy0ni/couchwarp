@@ -15,6 +15,13 @@ const fr: Strings = {
     pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
     seeAll: 'Tout voir',
   },
+  seats: {
+    title: 'Manettes',
+    lead: 'Fais glisser un joueur sur une autre manette pour échanger leurs places.',
+    free: 'Libre',
+    withPad: (name: string, pad: number) => `${name}, sa manette ${pad}`,
+    moveLabel: (name: string) => `Manette de ${name}`,
+  },
   touch: {
     edit: 'Disposer les boutons',
     editTitle: 'Disposition de la manette tactile',
@@ -572,6 +579,14 @@ const fr: Strings = {
       'Le jeu s’est fermé. La partie reste ouverte 15 minutes et les invités attendent : relance le jeu, le partage reprend tout seul.',
     relaunch: 'Relancer le jeu',
     relaunching: 'Lancement…',
+    gamesTitle: 'Tes jeux',
+    gamesLead: 'Lance un jeu : sa fenêtre est choisie toute seule dès qu’elle s’ouvre.',
+    gamesFewer: 'Moins',
+    stores: { steam: 'Steam', epic: 'Epic Games' },
+    gameStart: 'Lancer',
+    gameStarting: 'Lancement…',
+    gameNoWindow: (name: string) =>
+      `La fenêtre de ${name} n’est pas apparue. Si le jeu est ouvert, choisis sa fenêtre dans la liste.`,
     autoRelaunching:
       'Le jeu s’est fermé : Couchwarp le relance. Les invités attendent, le partage reprend tout seul.',
     halt: 'Pause',
@@ -997,6 +1012,13 @@ const en = {
     next: 'Older',
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     seeAll: 'See all',
+  },
+  seats: {
+    title: 'Controllers',
+    lead: 'Drag a player onto another controller to swap their places.',
+    free: 'Free',
+    withPad: (name: string, pad: number) => `${name}, their controller ${pad}`,
+    moveLabel: (name: string) => `${name}’s controller`,
   },
   touch: {
     edit: 'Arrange the buttons',
@@ -1549,6 +1571,14 @@ const en = {
       'The game closed. The room stays open for 15 minutes and guests wait: start the game again, sharing picks up on its own.',
     relaunch: 'Start the game again',
     relaunching: 'Starting…',
+    gamesTitle: 'Your games',
+    gamesLead: 'Start a game: its window is picked as soon as it opens.',
+    gamesFewer: 'Fewer',
+    stores: { steam: 'Steam', epic: 'Epic Games' },
+    gameStart: 'Start',
+    gameStarting: 'Starting…',
+    gameNoWindow: (name: string) =>
+      `${name}’s window did not show up. If the game is open, pick its window in the list.`,
     autoRelaunching:
       'The game closed: Couchwarp starts it again. Guests wait, sharing picks up on its own.',
     halt: 'Pause',

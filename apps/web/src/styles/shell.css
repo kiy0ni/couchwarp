@@ -1976,3 +1976,57 @@ html[data-app] :is(img, a) {
   outline: 3px solid var(--color-warning);
   outline-offset: 2px;
 }
+
+.host-setup__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+/* Installed games: a row of covers to start one and share it. */
+.installed {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-md);
+}
+
+.installed__game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-panel);
+}
+
+.installed__cover {
+  aspect-ratio: 460 / 215;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-paper-3);
+}
+
+.installed__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.installed__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.installed__store {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.installed__game .button {
+  margin-top: auto;
+}
