@@ -587,6 +587,7 @@ impl Host {
     fn on_timeout(&mut self) {
         let now = Instant::now();
         self.last_tick = now;
+        self.sockets.keep_relay();
         for peer in &mut self.peers {
             peer.handle_input(Input::Timeout(now));
         }

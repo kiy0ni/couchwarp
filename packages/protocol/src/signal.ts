@@ -42,7 +42,8 @@ export type RejectReason =
 
 export type EdgeToHost =
   /** `consoleKey` opens the host console, a page to manage the room from any device. */
-  | { type: 'room-created'; code: string; consoleKey: string }
+  /** `iceServers`: for the host's own relay, when the server has one. */
+  | { type: 'room-created'; code: string; consoleKey: string; iceServers?: IceServer[] }
   /** `companionOf`: a phone playing as this guest's controller, without the picture. */
   | { type: 'guest-joined'; guestId: GuestId; name: string; companionOf?: GuestId }
   | { type: 'guest-left'; guestId: GuestId }

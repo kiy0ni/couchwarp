@@ -20,6 +20,10 @@ pub enum EdgeToHost {
     RoomCreated {
         code: String,
         console_key: String,
+        /// STUN and TURN servers, with credentials, for the host to keep a relay of its own:
+        /// from a network that blocks UDP, guests can still reach it through the relay.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        ice_servers: Vec<IceServer>,
     },
     GuestJoined {
         guest_id: GuestId,
@@ -100,6 +104,16 @@ pub enum HostToEdge {
         from: u8,
         to: u8,
     },
+}
+
+/// A STUN or TURN server, as WebRTC describes one: `turn:host:port?transport=udp` URLs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IceServer {
+    pub urls: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<String>,
 }
 
 /// WebRTC negotiation. The guest always makes the offer; the host answers.

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
+use str0m::Candidate;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
@@ -121,11 +122,7 @@ pub async fn run(
         allowed: input_allowed,
     });
 
-    let endpoint = net::open_endpoint(options.port, &options.stun)?;
-    let sockets = net::Sockets::new(endpoint.sockets)?;
-    if let Some(address) = sockets.main_address() {
-        info!(%address, "listening for guests");
-    }
+    let mut endpoint = net::open_endpoint(options.port, &options.stun)?;
 
     if options.settings.public && token.is_none() {
         let _ = events.send(Event::PublicNeedsAccount);
@@ -135,6 +132,24 @@ pub async fn run(
         code: room.code.clone(),
         console_key: room.console_key.clone(),
     });
+
+    // The relay is the last candidate: ICE tries it only when nothing direct gets through.
+    let relay = endpoint
+        .sockets
+        .first()
+        .and_then(|main| net::allocate_relay(main, &room.ice_servers));
+    if let (Some(relayed), Some(main)) = (
+        relay.as_ref().and_then(|relay| relay.relayed),
+        endpoint.sockets.first(),
+    ) {
+        endpoint
+            .candidates
+            .push(Candidate::relayed(relayed, main.local_addr()?, "udp")?);
+    }
+    let sockets = net::Sockets::new(endpoint.sockets, relay)?;
+    if let Some(address) = sockets.main_address() {
+        info!(%address, "listening for guests");
+    }
 
     let (frame_tx, frames) = mpsc::channel(FRAME_QUEUE);
     let bitrate = options.bitrate_mbps * 1_000_000;

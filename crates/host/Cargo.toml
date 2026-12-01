@@ -15,6 +15,10 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 couchwarp-protocol = { path = "../protocol" }
 fastrand = "2"
+# TURN's long-term credentials: an MD5 key, HMAC-SHA1 integrity (RFC 8489).
+hmac = "0.12"
+md-5 = "0.10"
+sha1 = "0.10"
 # Every address of this machine, so guests on a VPN or over IPv6 can reach it too.
 if-addrs = "0.15"
 opus = "0.4"

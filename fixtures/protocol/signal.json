@@ -6,6 +6,25 @@
       "consoleKey": "Zq3v8sLm0Rk2"
     },
     {
+      "type": "room-created",
+      "code": "K7M2QX",
+      "consoleKey": "Zq3v8sLm0Rk2",
+      "iceServers": [
+        {
+          "urls": [
+            "stun:stun.cloudflare.com:3478"
+          ]
+        },
+        {
+          "urls": [
+            "turn:turn.example.com:3478?transport=udp"
+          ],
+          "username": "1764590000:couchwarp",
+          "credential": "c2VjcmV0"
+        }
+      ]
+    },
+    {
       "type": "guest-joined",
       "guestId": 1,
       "name": "Léa"
@@ -79,7 +98,9 @@
             "padType": "dualshock4"
           }
         ],
-        "queue": [2],
+        "queue": [
+          2
+        ],
         "waiting": [
           {
             "id": 3,
@@ -204,7 +225,9 @@
       "guestId": 1,
       "iceServers": [
         {
-          "urls": ["stun:stun.cloudflare.com:3478"]
+          "urls": [
+            "stun:stun.cloudflare.com:3478"
+          ]
         }
       ],
       "relayOnly": false
@@ -268,7 +291,9 @@
             "padType": "dualshock4"
           }
         ],
-        "queue": [2],
+        "queue": [
+          2
+        ],
         "waiting": [
           {
             "id": 3,
