@@ -425,6 +425,12 @@ Objectif : répondre à « est-ce qu'on fait au moins aussi bien que moonlight-w
 - À faire : la mesure elle-même entre deux réseaux ; premier essai sur `kiyoni` avec VIIPER ; banc d'essai moonlight-web pour comparer (il faut un hôte Sunshine).
 - **Critère de sortie** : < 40 ms sur Internet entre deux réseaux différents, 2 manettes qui jouent en même temps.
 
+### Fait le 01/12/2026
+
+- MVP : aperçu des liens, QR code, écran gardé allumé et paysage, dispositions et éditeur de manette tactile, relance automatique du jeu, bouton panique (Ctrl+Alt+P), détection des bibliothèques Steam et Epic avec lancement, places de manette par glisser-déposer.
+- V1 : limite de ping, « Pourquoi ça lag ? », téléphone manette et télé écran, profils de jeu, bot Discord (commandes `/couchwarp`), statut Discord de l'hôte, annonces par webhook.
+- Sécurité : limites sur la création de salons, les codes devinés, les recherches de jeux et les photos ; inondation des salons ; en-têtes de l'API ; rapports d'erreurs.
+
 ### Jalon 1 : MVP entre amis (6 à 8 semaines)
 
 - Appli hôte Tauri : choix du jeu, son du jeu seul, salon privé, slots par glisser-déposer, permissions, expulsion, pause automatique, pare-feu clavier, overlay.

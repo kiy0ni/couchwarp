@@ -14,10 +14,11 @@ import { t } from '../i18n'
 import { placeMenu } from '../lib/bubble-menu'
 import { isDesktop } from '../lib/desktop'
 import { ms } from '../lib/format'
+import { rememberTouchPreset, touchPresetFor } from '../lib/game-profiles'
 import { latencyQuality } from '../lib/latency'
 import { startNativeMotion, startPhoneMotion, stopPhoneMotion } from '../lib/motion'
 import type { PadState } from '../lib/pad-state'
-import { preferences, usePreferences } from '../lib/preferences'
+import { preferences, setPreferences, usePreferences } from '../lib/preferences'
 import type { EndReason } from '../lib/session'
 import { useGamepads } from '../lib/use-gamepads'
 import {
@@ -187,6 +188,21 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
       session?.sendRoom({ type: 'set-pad-type', guestId: myId, padType: wanted })
     }
   }, [myId, myPadType, stream.virtualPads, session])
+  // The touch layout follows the game: the one picked for it last time comes back, and a
+  // layout picked now is remembered for it.
+  const gameName = room?.settings.game ?? ''
+  const presetGame = useRef<string | null>(null)
+  useEffect(() => {
+    const preset = touchPresetFor(gameName)
+    if (preset && preset !== preferences().touchPreset) setPreferences({ touchPreset: preset })
+  }, [gameName])
+  useEffect(() => {
+    if (presetGame.current !== gameName) {
+      presetGame.current = gameName
+      return
+    }
+    rememberTouchPreset(gameName, prefs.touchPreset)
+  }, [gameName, prefs.touchPreset])
   const turnEndsAt = room?.turnEndsAt ?? null
   const now = useNow(turnEndsAt !== null)
   const players = [...stream.slots.values()].sort((a, b) => a - b)
