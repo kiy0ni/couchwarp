@@ -1,12 +1,14 @@
 import { MAX_PLAYERS, MAX_TITLE_LENGTH } from '@couchwarp/protocol'
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Choice } from '../components/Choice'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { ControllerSupport } from '../components/ControllerSupport'
 import { FirewallNotice, letGuestsThrough } from '../components/FirewallNotice'
 import { GameClosedNotice } from '../components/GameClosedNotice'
 import { GameCover } from '../components/GameCover'
+import { HaltButton, HaltedNotice } from '../components/HaltButton'
 import { Icon } from '../components/Icon'
+import { InstalledGames } from '../components/InstalledGames'
 import { Link } from '../components/Link'
 import { Page, Section } from '../components/Page'
 import { InviteLink, RoomManager } from '../components/RoomManager'
@@ -17,12 +19,14 @@ import { useServerConfig } from '../lib/config'
 import {
   desktop,
   type HostingState,
+  type InstalledGame,
   isDesktop,
   type PermissionPane,
   system,
   type WindowInfo,
 } from '../lib/desktop'
 import { useKnownGame } from '../lib/games'
+import { gameWindow } from '../lib/launch'
 import { usePreferences } from '../lib/preferences'
 
 /** In the desktop app, share a window; in a browser, get the app. */
@@ -161,6 +165,19 @@ const DEFAULTS: Draft = {
   turnMinutes: null,
 }
 
+/** How often the window list is read while a game starts, and how long it may take. */
+const LAUNCH_POLL_MS = 1500
+const LAUNCH_TIMEOUT_MS = 90_000
+/** After this, any new window counts: some games' windows say nothing of their name. */
+const SETTLE_MS = 20_000
+
+interface Launching {
+  game: InstalledGame
+  /** Windows open before the launch, which cannot be the game's. */
+  before: ReadonlySet<string>
+  since: number
+}
+
 function savedDraft(): Draft {
   try {
     return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
@@ -181,6 +198,41 @@ function Setup({ lastError }: { lastError: string | null }) {
   const game = gameTouched || !known ? draft.game : known.name
   const [error, setError] = useState(lastError)
   const change = (patch: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...patch }))
+  const [launching, setLaunching] = useState<Launching | null>(null)
+  const [refresh, setRefresh] = useState(0)
+
+  async function launch(game: InstalledGame) {
+    setError(null)
+    try {
+      const before = new Set((await desktop.listWindows()).map((window) => window.id))
+      await desktop.launchGame(game.id)
+      setLaunching({ game, before, since: Date.now() })
+      setGameTouched(true)
+      change({ game: game.name })
+    } catch (reason) {
+      setError(String(reason))
+    }
+  }
+
+  // While a game starts, the window list refreshes until its window shows up.
+  useEffect(() => {
+    if (!launching) return
+    const timer = window.setInterval(() => setRefresh((count) => count + 1), LAUNCH_POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [launching])
+
+  function listed(windows: WindowInfo[]) {
+    if (!launching) return
+    const elapsed = Date.now() - launching.since
+    const found = gameWindow(windows, launching.before, launching.game.name, elapsed > SETTLE_MS)
+    if (found) {
+      setChosen(found)
+      setLaunching(null)
+    } else if (elapsed > LAUNCH_TIMEOUT_MS) {
+      setLaunching(null)
+      setError(t.host.gameNoWindow(launching.game.name))
+    }
+  }
 
   async function start(event: FormEvent) {
     event.preventDefault()
@@ -207,6 +259,7 @@ function Setup({ lastError }: { lastError: string | null }) {
         focusLock: prefs.hostFocusLock,
         systemPointer: prefs.hostSystemPointer,
         bubble: prefs.hostBubble,
+        autoRelaunch: prefs.hostAutoRelaunch,
         port: prefs.hostPort,
         stun: prefs.hostStun,
       })
@@ -225,7 +278,15 @@ function Setup({ lastError }: { lastError: string | null }) {
       <FirewallNotice />
       <ControllerSupport quiet />
       <form className="host-setup" onSubmit={start}>
-        <WindowPicker chosen={chosen?.id ?? null} onChoose={setChosen} />
+        <div className="host-setup__main">
+          <InstalledGames launching={launching?.game.id ?? null} onLaunch={launch} />
+          <WindowPicker
+            chosen={chosen?.id ?? null}
+            onChoose={setChosen}
+            refresh={refresh}
+            onListed={listed}
+          />
+        </div>
         <div className="host-setup__side">
           <Section title={t.host.roomTitle}>
             <div className="card stack">
@@ -326,25 +387,35 @@ type Windows =
 function WindowPicker({
   chosen,
   onChoose,
+  refresh,
+  onListed,
 }: {
   chosen: string | null
   onChoose(window: WindowInfo): void
+  /** Changes to list the windows again. */
+  refresh: number
+  onListed(windows: WindowInfo[]): void
 }) {
   const [windows, setWindows] = useState<Windows>({ kind: 'loading' })
-  const load = useCallback(() => {
-    setWindows({ kind: 'loading' })
+  const listedRef = useRef(onListed)
+  listedRef.current = onListed
+  const load = useCallback((quietly: boolean) => {
+    if (!quietly) setWindows({ kind: 'loading' })
     desktop
       .listWindows()
-      .then((list) => setWindows({ kind: 'ready', list }))
+      .then((list) => {
+        setWindows({ kind: 'ready', list })
+        listedRef.current(list)
+      })
       .catch((reason) => setWindows({ kind: 'failed', reason: String(reason) }))
   }, [])
-  useEffect(() => load(), [load])
+  useEffect(() => load(refresh > 0), [load, refresh])
 
   return (
     <Section
       title={t.host.windowTitle}
       actions={
-        <button type="button" className="link-button" onClick={load}>
+        <button type="button" className="link-button" onClick={() => load(false)}>
           <Icon name="refresh" size={16} />
           {t.host.refresh}
         </button>
@@ -436,14 +507,17 @@ function Live({ state }: { state: Extract<HostingState, { state: 'live' }> }) {
       title={t.host.liveTitle}
       lead={t.host.sharing(state.window.app, state.window.title)}
       actions={
-        <ConfirmButton
-          className="button button--danger"
-          question={t.console.closeConfirm}
-          confirmLabel={t.host.stop}
-          onConfirm={() => desktop.stopHosting().catch(console.error)}
-        >
-          {t.host.stop}
-        </ConfirmButton>
+        <>
+          {state.halted !== undefined && <HaltButton halted={state.halted} />}
+          <ConfirmButton
+            className="button button--danger"
+            question={t.console.closeConfirm}
+            confirmLabel={t.host.stop}
+            onConfirm={() => desktop.stopHosting().catch(console.error)}
+          >
+            {t.host.stop}
+          </ConfirmButton>
+        </>
       }
     >
       <div className="live">
@@ -478,7 +552,13 @@ function Live({ state }: { state: Extract<HostingState, { state: 'live' }> }) {
           </>
         ))}
       <FirewallNotice />
-      {state.gameClosed && <GameClosedNotice canRelaunch={state.canRelaunch === true} />}
+      {state.halted && <HaltedNotice />}
+      {state.gameClosed && (
+        <GameClosedNotice
+          canRelaunch={state.canRelaunch === true}
+          relaunching={state.relaunching === true}
+        />
+      )}
       {state.inputPaused && !state.gameClosed && (
         <p className="notice" data-tone="warning" role="status">
           {t.host.inputPaused}

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PadLayout } from './pad-layout'
+import type { TouchCustom, TouchPreset } from './touch-layouts'
 
 /**
  * Choices kept on this device, from the Settings page: how games look and behave for
@@ -25,6 +26,9 @@ export interface Preferences {
   nintendoLetters: boolean
   /** Remapping and sticks, per controller model (`layoutKey`). */
   padLayouts: Record<string, PadLayout>
+  /** The touch controller's layout, and what this player changed in each. */
+  touchPreset: TouchPreset
+  touchCustom: Partial<Record<TouchPreset, TouchCustom>>
   /** The phone's own gyroscope moves the touch controller. */
   phoneMotion: boolean
   /** Mouse movement multiplier, 0.25 to 3. */
@@ -47,6 +51,8 @@ export interface Preferences {
   hostSystemPointer: boolean
   /** Host app: a small window over the game to manage it. */
   hostBubble: boolean
+  /** Host app: the game starts again on its own if it closes. */
+  hostAutoRelaunch: boolean
   /** Host app: UDP port for guests, 0 for any free one. */
   hostPort: number
   /** Host app: STUN server that tells this computer its public address. */
@@ -63,6 +69,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   padType: 'xbox360',
   nintendoLetters: true,
   padLayouts: {},
+  touchPreset: 'modern',
+  touchCustom: {},
   phoneMotion: false,
   mouseSpeed: 1,
   bubble: { x: 0.5, y: 0.02 },
@@ -74,6 +82,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hostFocusLock: true,
   hostSystemPointer: false,
   hostBubble: true,
+  hostAutoRelaunch: true,
   hostPort: 0,
   hostStun: 'stun.cloudflare.com:3478',
 }

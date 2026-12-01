@@ -44,6 +44,10 @@ Côté client web, `lib/desktop.ts` détecte l'application et regroupe ses comma
 
 str0m n'avance que quand on lui donne l'heure. La boucle de l'hôte (`host.rs`) le réveille à l'échéance qu'il demande, et au plus tard 100 ms après le dernier réveil. Ce délai compte depuis le dernier réveil, pas depuis maintenant : les images et le son arrivent toutes les quelques millisecondes, et un délai recompté à chaque fois n'arriverait jamais. C'était le cas jusqu'à la 0.2.4 : une connexion neuve ne lançait jamais ses vérifications, et un invité derrière le relais ne pouvait pas se connecter.
 
+## Aperçu des liens
+
+Les pages passent par le Worker (`run_worker_first`, sauf les fichiers) : pour une adresse `/<code>` d'une partie ouverte, `pages.ts` remplit les balises `og:` (titre, hôte, jeu, places, jaquette) avec `HTMLRewriter`. Ces lectures comptent comme les vérifications de code : un réseau qui devine des codes est freiné de la même façon.
+
 ## L'état d'un salon
 
 Le Durable Object du salon tient l'état complet (`RoomState` : réglages, membres et rôles, file d'attente, fin du tour) et toutes les règles qui le modifient, dans un modèle pur (`services/edge/src/room-model.ts`) testé sans réseau. Après chaque changement, il envoie l'état entier à l'hôte, aux invités et aux consoles ; personne ne le recalcule.
@@ -128,6 +132,16 @@ Chaque seconde, l'invité envoie sur le canal `control` sa perte de paquets vid�
 - **Tag** : un numéro à six chiffres par compte. Un ami s'ajoute par `Pseudo#123456`, nom et numéro ensemble, ou depuis la liste des joueurs d'une partie jouée ensemble. Pas de recherche par nom.
 - **Permissions par ami** : l'hôte choisit pour chaque ami le clavier et la souris dès son arrivée (`friend_permissions`), comme les permissions par défaut de Parsec.
 - **Jeux reconnus** (`services/edge/src/games.ts`) : le nom d'une fenêtre ou celui tapé par l'hôte est cherché dans la boutique Steam (correspondance exacte, ou titre de fenêtre qui commence par le nom du jeu). Résultat et absence de résultat sont gardés en D1 (30 et 7 jours). Les pages affichent la jaquette, ou une jaquette générique.
+
+## Démarrer un jeu, le relancer, le mettre en pause
+
+- **Tes jeux** (`apps/desktop/src-tauri/src/library.rs`) : Steam, par `libraryfolders.vdf` et les `appmanifest_*.acf` (format KeyValues, lu par un petit analyseur testé ; outils de Steam écartés), et Epic par ses manifestes `.item`. L'appli ne lance qu'un jeu qu'elle a trouvé installé, par le lien de son magasin (`steam://rungameid/…`, `com.epicgames.launcher://…`). La page relit ensuite les fenêtres toutes les 1,5 s et choisit la première nouvelle fenêtre qui porte le nom du jeu, ou après 20 s la plus grande nouvelle fenêtre (`lib/launch.ts`).
+- **Relance** : quand la fenêtre du jeu disparaît, l'appli relance son programme 4 s plus tard (le temps qu'un jeu qui se relance seul revienne), trois fois au plus en dix minutes (`game::Relaunches`).
+- **Pause** (`panic.rs`, extension `tauri-plugin-global-shortcut`) : Ctrl+Alt+P bascule la pause de la session (`session::run` reçoit un canal `halts`). Le routeur relâche tout et ignore les entrées (`InputRouter::set_halted`), l'hôte n'envoie plus d'image et prévient les invités (`halted`) ; la reprise force une image clé.
+
+## Places de manette
+
+L'hôte envoie au salon, à chaque changement, qui tient quelle place (`slots`), que l'état du salon reprend. Depuis la console, l'hôte ou un modérateur échange deux places (`swap-slots`) ; le salon transmet à l'hôte, seul à connaître les manettes, dont le routeur remet les deux manettes virtuelles au repos puis échange les places et annonce le nouveau numéro à chaque invité déplacé.
 
 ## Manettes et gyroscope
 

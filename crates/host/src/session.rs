@@ -77,6 +77,8 @@ pub enum Event {
     InputPaused { paused: bool },
     /// The room was asked to be public, but the host is not signed in.
     PublicNeedsAccount,
+    /// The host paused the game (`true`) or let it go on (`false`).
+    Halted { halted: bool },
     /// The game's window closed (`true`), or the game came back (`false`). The room stays
     /// open meanwhile, for [`GAME_WAIT`] at most.
     GameClosed { closed: bool },
@@ -94,12 +96,14 @@ pub struct Stats {
 }
 
 /// Streams `window` until `stop` completes or the session ends on its own. `token` is the
-/// signed-in account's session, if any: the room then carries its name.
+/// signed-in account's session, if any: the room then carries its name. Each value on
+/// `halts` pauses (`true`) or resumes (`false`) the game: the host's panic button.
 pub async fn run(
     window: &GameWindow,
     options: Options,
     token: Option<String>,
     events: mpsc::UnboundedSender<Event>,
+    halts: mpsc::UnboundedReceiver<bool>,
     stop: impl Future<Output = ()>,
 ) -> Result<()> {
     if options.ignore_focus && !platform::KEYS_REACH_GAME_ONLY {
@@ -198,7 +202,7 @@ pub async fn run(
             events: events.clone(),
         },
     )
-    .run(room, frames, sound, game, stop);
+    .run(room, frames, sound, game, halts, stop);
     tokio::pin!(host);
 
     let mut look = tokio::time::interval(GAME_LOOK);

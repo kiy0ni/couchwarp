@@ -65,6 +65,8 @@ export function useStream(
   const [slots, setSlots] = useState<ReadonlyMap<number, number>>(new Map())
   const [paused, setPaused] = useState(false)
   const [gameClosed, setGameClosed] = useState(false)
+  /** The host paused the game: the picture is frozen and input goes nowhere. */
+  const [halted, setHalted] = useState(false)
   /** The browser refused to start the sound without a click; the picture plays muted. */
   const [soundBlocked, setSoundBlocked] = useState(false)
   /** Whether controllers reach the game. Unknown (null) until the host says. */
@@ -132,6 +134,9 @@ export function useStream(
             break
           case 'game-closed':
             setGameClosed(message.closed)
+            break
+          case 'halted':
+            setHalted(message.halted)
             break
           case 'host-stats':
             hostMs = message.medianMs
@@ -270,6 +275,7 @@ export function useStream(
     slots,
     paused,
     gameClosed,
+    halted,
     virtualPads,
     soundBlocked,
     enableSound,

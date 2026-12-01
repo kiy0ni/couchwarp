@@ -118,7 +118,9 @@ Pour les téléphones d'un même réseau, le client doit être servi en HTTPS (l
 - **Navigateurs basés sur Firefox (Firefox, Zen)** : sur macOS, ils peuvent n'ouvrir aucune connexion WebRTC tant qu'ils n'ont pas l'autorisation « Réseau local ». L'invité voit alors un message qui dit où la donner ; Chrome, Edge et Safari fonctionnent.
 - **Une seule qualité pour tous** : le débit s'adapte au réseau de l'invité le moins bien connecté (pertes et latence qu'il mesure, remontées chaque seconde). `--bitrate` fixe le plafond. Une qualité par invité demandera plusieurs encodages.
 - **Souris** : l'hôte l'autorise invité par invité dans la console, comme le clavier et la manette ; l'invité clique sur l'image pour verrouiller le pointeur, Échap ou Ctrl+Maj+M le libère. Sous Windows et Linux, le curseur reste confiné à la fenêtre du jeu tant qu'une souris invitée agit. Sur Mac, la souris va au seul jeu ; pour les jeux qui lisent le curseur du système, l'option « Souris des invités : vrai curseur » (ou `--system-pointer`) déplace le vrai curseur, gardé dans la fenêtre du jeu.
-- **Fenêtre fermée** : si le jeu se ferme, la partie reste ouverte 15 minutes et les invités attendent. L'appli propose « Relancer le jeu », et le partage reprend tout seul dès qu'une fenêtre du même programme réapparaît.
+- **Fenêtre fermée** : si le jeu se ferme, la partie reste ouverte 15 minutes et les invités attendent. L'appli relance le jeu toute seule (trois fois au plus en dix minutes, réglable dans Paramètres > Hôte), sinon elle propose « Relancer le jeu » ; le partage reprend dès qu'une fenêtre du même programme réapparaît.
+- **Pause** : Ctrl+Alt+P, même depuis le jeu, ou « Pause » sur la page Héberger et dans la pastille. L'image des invités se fige, toutes les touches et manettes sont relâchées et rien n'atteint le jeu jusqu'à « Reprendre ». La ligne de commande n'a pas de pause.
+- **Tes jeux** : l'appli lit les bibliothèques Steam (Mac, Windows, Linux) et Epic (Mac, Windows). Les autres jeux et les émulateurs se partagent par leur fenêtre.
 
 ## Vérifier
 

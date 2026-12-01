@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 
@@ -24,6 +25,33 @@ pub fn launch(program: &Path) -> Result<()> {
         .spawn()
         .with_context(|| format!("could not start {}", program.display()))?;
     Ok(())
+}
+
+/// Relaunches allowed within [`RELAUNCH_WINDOW`]: a game that crashes as it starts would
+/// otherwise start and crash in a loop under the host's eyes.
+pub const MAX_RELAUNCHES: usize = 3;
+pub const RELAUNCH_WINDOW: Duration = Duration::from_secs(10 * 60);
+/// How long after the game closes it starts again: long enough for a game that restarts
+/// itself (a launcher, an update) to come back on its own first.
+pub const RELAUNCH_DELAY: Duration = Duration::from_secs(4);
+
+/// Counts automatic relaunches, so they stop if the game keeps closing.
+#[derive(Debug, Default)]
+pub struct Relaunches {
+    recent: Vec<Instant>,
+}
+
+impl Relaunches {
+    /// Records a relaunch at `now` if one is still allowed.
+    pub fn allow(&mut self, now: Instant) -> bool {
+        self.recent
+            .retain(|at| now.saturating_duration_since(*at) < RELAUNCH_WINDOW);
+        if self.recent.len() >= MAX_RELAUNCHES {
+            return false;
+        }
+        self.recent.push(now);
+        true
+    }
 }
 
 fn launcher(program: &Path) -> Command {
@@ -121,6 +149,17 @@ mod tests {
             own.canonicalize().unwrap(),
             std::env::current_exe().unwrap().canonicalize().unwrap()
         );
+    }
+
+    #[test]
+    fn relaunches_stop_when_the_game_keeps_closing_then_come_back() {
+        let start = Instant::now();
+        let mut relaunches = Relaunches::default();
+        for minute in 0..MAX_RELAUNCHES as u64 {
+            assert!(relaunches.allow(start + Duration::from_secs(minute * 60)));
+        }
+        assert!(!relaunches.allow(start + Duration::from_secs(5 * 60)));
+        assert!(relaunches.allow(start + RELAUNCH_WINDOW + Duration::from_secs(1)));
     }
 
     #[test]

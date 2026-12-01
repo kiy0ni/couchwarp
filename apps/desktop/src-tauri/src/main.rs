@@ -13,7 +13,9 @@ mod controllers;
 mod crash;
 mod firewall;
 mod hosting;
+mod library;
 mod motion;
+mod panic;
 mod updates;
 
 use tauri::utils::config::FrontendDist;
@@ -58,6 +60,7 @@ fn main() {
     let site_url = site(context.config());
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(panic::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Site(site_url.clone()))
         .manage(hosting::Hosting::default())
@@ -85,6 +88,9 @@ fn main() {
             commands::set_bubble_open,
             commands::set_bubble_notice,
             commands::relaunch_game,
+            commands::set_halted,
+            library::installed_games,
+            library::launch_game,
             commands::show_main_window,
             commands::update_available,
             commands::install_update,

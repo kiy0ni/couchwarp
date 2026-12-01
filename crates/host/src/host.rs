@@ -140,6 +140,8 @@ pub struct Host {
     game_pid: i32,
     /// The game's window closed and has not come back yet.
     game_closed: bool,
+    /// The host paused everything: no picture leaves, no input reaches the game.
+    halted: bool,
     /// Hold guest keys back while the game window is not in front.
     focus_lock: bool,
     input_allowed: bool,
@@ -187,6 +189,7 @@ impl Host {
             },
             game_pid: game.pid,
             game_closed: false,
+            halted: false,
             focus_lock: game.focus_lock,
             input_allowed: game.input_allowed,
             clock: StreamClock::start(),
@@ -210,6 +213,7 @@ impl Host {
         mut frames: mpsc::Receiver<EncodedFrame>,
         mut sound: mpsc::Receiver<AudioPacket>,
         mut game: mpsc::UnboundedReceiver<GameChange>,
+        mut halts: mpsc::UnboundedReceiver<bool>,
         stop: impl Future<Output = ()>,
     ) -> Result<()> {
         tokio::pin!(stop);
@@ -253,6 +257,7 @@ impl Host {
                 _ = focus.tick() => self.check_focus(),
                 _ = permission.tick(), if !self.input_allowed => self.check_permission(),
                 Some(change) = game.recv() => self.on_game_change(change),
+                Some(halted) = halts.recv() => self.set_halted(halted),
                 () = &mut stop => break Ok(()),
             }
         };
@@ -299,6 +304,7 @@ impl Host {
                 let virtual_pads = self.sink.virtual_pads();
                 let epoch_ms = self.clock.epoch_unix_ms();
                 let game_closed = self.game_closed;
+                let halted = self.halted;
                 if let Some(peer) = self.peer(guest) {
                     info!(guest, name = %peer.name, "guest connected");
                     peer.send_control(&HostControl::HostInfo { virtual_pads });
@@ -306,6 +312,9 @@ impl Host {
                     peer.send_control(&HostControl::InputPaused { paused });
                     if game_closed {
                         peer.send_control(&HostControl::GameClosed { closed: true });
+                    }
+                    if halted {
+                        peer.send_control(&HostControl::Halted { halted: true });
                     }
                 }
                 self.encoder.want_keyframe();
@@ -341,6 +350,12 @@ impl Host {
     }
 
     fn carry_out(&mut self, actions: Vec<Action>) {
+        let seats_moved = actions.iter().any(|action| {
+            matches!(
+                action,
+                Action::SlotAssigned { .. } | Action::ReleasePad { .. }
+            )
+        });
         for action in actions {
             match action {
                 Action::SlotAssigned { guest, pad, slot } => {
@@ -373,6 +388,12 @@ impl Host {
                 }
             }
         }
+        if seats_moved {
+            let slots = self.router.seated();
+            if self.signal_out.send(HostToEdge::Slots { slots }).is_err() {
+                debug!("seats not shared, the room server is gone");
+            }
+        }
     }
 
     fn on_room_message(&mut self, message: EdgeToHost) {
@@ -394,6 +415,11 @@ impl Host {
             EdgeToHost::RoomState { state } => self.on_room_state(state),
             EdgeToHost::Chat { message } => info!(from = %message.name, "chat: {}", message.text),
             EdgeToHost::RoomCreated { .. } => debug!("room already open"),
+            EdgeToHost::SwapSlots { from, to } => {
+                info!(from, to, "a player moves to another controller");
+                let actions = self.router.swap_slots(from, to);
+                self.carry_out(actions);
+            }
         }
     }
 
@@ -498,7 +524,29 @@ impl Host {
         }
     }
 
+    /// The host's panic: the picture stops where it is, every input is let go, and guests
+    /// are told. Lifting it sends a keyframe, so the picture comes back at once.
+    fn set_halted(&mut self, halted: bool) {
+        if halted == self.halted {
+            return;
+        }
+        info!(halted, "the host paused the game");
+        self.halted = halted;
+        let actions = self.router.set_halted(halted);
+        self.carry_out(actions);
+        for peer in &mut self.peers {
+            peer.send_control(&HostControl::Halted { halted });
+        }
+        let _ = self.events.send(Event::Halted { halted });
+        if !halted {
+            self.encoder.want_keyframe();
+        }
+    }
+
     fn send_frame(&mut self, frame: &EncodedFrame) {
+        if self.halted {
+            return;
+        }
         if let Some(delays) = self.delays.record(frame.captured_at.elapsed()) {
             let bitrate = self.encoder.bitrate();
             let _ = self.events.send(Event::Stats(Stats {
@@ -704,6 +752,7 @@ mod tests {
             turn_ends_at: None,
             public_refused: None,
             relay_available: false,
+            slots: vec![],
         };
         assert_eq!(
             permissions(&state, 1),

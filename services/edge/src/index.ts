@@ -22,7 +22,8 @@
  * A daily cron trigger runs `cleanUp`. Every API response carries headers that forbid
  * running or framing it as a page (`API_HEADERS`).
  *
- * Every other path serves the web client (see `assets` in `wrangler.jsonc`).
+ * Every other path serves the web client (see `assets` in `wrangler.jsonc`); pages get a link
+ * preview, filled in for a game's link (`pages.ts`).
  */
 
 import { isRoomCode, normalizeRoomCode } from '@couchwarp/protocol'
@@ -37,6 +38,7 @@ import { handleGames } from './games'
 import { json, siteOrigin } from './http'
 import { relayConfigured } from './ice'
 import { mailConfigured } from './mail'
+import { servePage } from './pages'
 import { handleProfiles } from './profiles'
 import { allow, exceeded, networkBucket, record } from './rate'
 import { handleAdmin, report } from './reports'
@@ -68,11 +70,16 @@ const API_HEADERS: Record<string, string> = {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const response = await route(request, env)
-    // WebSocket upgrades and the site's own pages keep their response as is.
-    if (response.status === 101 || !new URL(request.url).pathname.startsWith('/api/')) {
-      return response
+    if (!new URL(request.url).pathname.startsWith('/api/')) {
+      return servePage(request, env, siteOrigin(request, env), (code) =>
+        guarded(request, env, () =>
+          env.ROOMS.getByName(code).fetch(roomRequest(request, `${code}/info`)),
+        ),
+      )
     }
+    const response = await route(request, env)
+    // WebSocket upgrades keep their response as is.
+    if (response.status === 101) return response
     return withHeaders(response, API_HEADERS)
   },
 

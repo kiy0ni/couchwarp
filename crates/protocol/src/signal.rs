@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::room::{ChatMessage, GuestRole, PadType, RoomSettings, RoomState};
+use crate::room::{ChatMessage, GuestRole, PadType, RoomSettings, RoomState, SeatedPad};
 
 /// Assigned by the room server, unique within a room.
 pub type GuestId = u32;
@@ -37,6 +37,12 @@ pub enum EdgeToHost {
     },
     Chat {
         message: ChatMessage,
+    },
+    /// The host or a moderator moved a player: the controllers of slots `from` and `to`
+    /// swap places (either may be empty).
+    SwapSlots {
+        from: u8,
+        to: u8,
     },
 }
 
@@ -82,6 +88,14 @@ pub enum HostToEdge {
         text: String,
     },
     Close,
+    /// Which guest controller plays as which player, sent each time it changes.
+    Slots {
+        slots: Vec<SeatedPad>,
+    },
+    SwapSlots {
+        from: u8,
+        to: u8,
+    },
 }
 
 /// WebRTC negotiation. The guest always makes the offer; the host answers.

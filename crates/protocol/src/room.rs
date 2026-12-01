@@ -114,6 +114,18 @@ pub struct RoomState {
     pub turn_ends_at: Option<u64>,
     pub public_refused: Option<PublicRefused>,
     pub relay_available: bool,
+    /// Which guest controller plays as which player, as the host last said.
+    #[serde(default)]
+    pub slots: Vec<SeatedPad>,
+}
+
+/// Player `slot` (1 to 8) is played by controller `pad` of guest `guest_id`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeatedPad {
+    pub slot: u8,
+    pub guest_id: GuestId,
+    pub pad: u8,
 }
 
 fn allowed() -> bool {

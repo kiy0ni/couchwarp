@@ -17,7 +17,9 @@ import { Choice } from './Choice'
 import { ConfirmButton } from './ConfirmButton'
 import { DoorRequests } from './DoorRequests'
 import { MemberList } from './MemberList'
+import { QrCode } from './QrCode'
 import { ReportDialog, type ReportTarget } from './ReportDialog'
+import { Seats } from './Seats'
 
 const CHAT_KEPT = 100
 
@@ -73,6 +75,7 @@ export function RoomManager({ code, consoleKey: key, onEnd, showClose = true }: 
             onCommand={command}
             onReport={(member) => setReporting({ code, guestId: member.id, name: member.name })}
           />
+          <Seats room={room} onCommand={command} />
           {room.settings.hotseat.mode !== 'off' && <Queue room={room} onCommand={command} />}
         </section>
 
@@ -123,6 +126,7 @@ export function RoomManager({ code, consoleKey: key, onEnd, showClose = true }: 
 export function InviteLink({ code }: { code: string }) {
   const link = `${location.origin}/${code}`
   const [copied, setCopied] = useState(false)
+  const [showQr, setShowQr] = useState(false)
   return (
     <div className="field">
       <label className="field__label" htmlFor="invite-link">
@@ -142,7 +146,21 @@ export function InviteLink({ code }: { code: string }) {
         >
           {copied ? t.console.copied : t.console.copy}
         </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          aria-expanded={showQr}
+          onClick={() => setShowQr(!showQr)}
+        >
+          {t.console.qr}
+        </button>
       </div>
+      {showQr && (
+        <div className="invite__qr">
+          <QrCode text={link} label={t.console.qrLabel(code)} />
+          <p className="menu__note">{t.console.qrHelp}</p>
+        </div>
+      )}
     </div>
   )
 }

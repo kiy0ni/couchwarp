@@ -201,6 +201,7 @@ function HostSettings() {
       </SettingRow>
       <PreferenceSwitch name="hostBubble" title={s.bubble} help={s.bubbleHelp} />
       <PreferenceSwitch name="hostKeepAwake" title={s.awake} help={s.awakeHelp} />
+      <PreferenceSwitch name="hostAutoRelaunch" title={s.relaunch} help={s.relaunchHelp} />
       {system === 'mac' && (
         <PreferenceSwitch name="hostFocusLock" title={s.focus} help={s.focusHelp} />
       )}

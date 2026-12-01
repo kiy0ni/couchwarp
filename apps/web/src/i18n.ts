@@ -15,6 +15,27 @@ const fr: Strings = {
     pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
     seeAll: 'Tout voir',
   },
+  seats: {
+    title: 'Manettes',
+    lead: 'Fais glisser un joueur sur une autre manette pour échanger leurs places.',
+    free: 'Libre',
+    withPad: (name: string, pad: number) => `${name}, sa manette ${pad}`,
+    moveLabel: (name: string) => `Manette de ${name}`,
+  },
+  touch: {
+    edit: 'Disposer les boutons',
+    editTitle: 'Disposition de la manette tactile',
+    preset: 'Disposition',
+    presets: { modern: 'Moderne', retro: 'Rétro', fighting: 'Combat', racing: 'Course' },
+    pickOne: 'Touche un bouton pour changer sa taille',
+    size: (name: string) => `Taille de ${name}`,
+    opacity: 'Opacité',
+    reset: 'Rétablir',
+    done: 'Terminer',
+    dpad: 'Croix directionnelle',
+    stickZone: 'Stick : là où le pouce se pose',
+    editHelp: 'Fais glisser un bouton pour le déplacer.',
+  },
   lag: {
     title: 'Pourquoi ça lag ?',
     open: 'Pourquoi ?',
@@ -420,6 +441,9 @@ const fr: Strings = {
         'Une petite fenêtre reste au-dessus du jeu : code, invités, permissions, arrêt. Les invités ne la voient pas.',
       awake: 'Garder l’ordinateur éveillé',
       awakeHelp: 'L’ordinateur et l’écran ne se mettent pas en veille tant qu’une partie tourne.',
+      relaunch: 'Relancer le jeu s’il se ferme',
+      relaunchHelp:
+        'Si le jeu plante ou se ferme, Couchwarp le relance et les invités attendent. Pas plus de trois fois en dix minutes.',
       focus: 'Pause des claviers hors du jeu',
       focusHelp:
         'Les touches des invités attendent quand la fenêtre du jeu n’est plus devant. Sur Mac, elles ne vont de toute façon qu’au jeu.',
@@ -555,6 +579,21 @@ const fr: Strings = {
       'Le jeu s’est fermé. La partie reste ouverte 15 minutes et les invités attendent : relance le jeu, le partage reprend tout seul.',
     relaunch: 'Relancer le jeu',
     relaunching: 'Lancement…',
+    gamesTitle: 'Tes jeux',
+    gamesLead: 'Lance un jeu : sa fenêtre est choisie toute seule dès qu’elle s’ouvre.',
+    gamesFewer: 'Moins',
+    stores: { steam: 'Steam', epic: 'Epic Games' },
+    gameStart: 'Lancer',
+    gameStarting: 'Lancement…',
+    gameNoWindow: (name: string) =>
+      `La fenêtre de ${name} n’est pas apparue. Si le jeu est ouvert, choisis sa fenêtre dans la liste.`,
+    autoRelaunching:
+      'Le jeu s’est fermé : Couchwarp le relance. Les invités attendent, le partage reprend tout seul.',
+    halt: 'Pause',
+    resume: 'Reprendre',
+    haltShortcut: 'Aussi avec Ctrl+Alt+P, même depuis le jeu',
+    halted:
+      'Partie en pause : les invités voient l’image figée et rien de ce qu’ils font n’atteint le jeu. Reprends avec le bouton ou Ctrl+Alt+P.',
     relaunchFailed:
       'Le jeu n’a pas pu être relancé. Lance-le toi-même : le partage reprend dès que sa fenêtre s’ouvre.',
     inputPermissionLinux:
@@ -654,6 +693,9 @@ const fr: Strings = {
     connecting: 'Connexion à la partie…',
     noKey: 'Ce lien de console est incomplet. Ouvre celui affiché par l’application hôte.',
     inviteLabel: 'Lien d’invitation',
+    qr: 'QR code',
+    qrLabel: (code: string) => `QR code de la partie ${code}`,
+    qrHelp: 'À scanner avec l’appareil photo d’un téléphone pour rejoindre.',
     copy: 'Copier',
     copied: 'Copié',
     settingsTitle: 'Réglages',
@@ -906,6 +948,7 @@ const fr: Strings = {
       'Le jeu n’est plus au premier plan chez l’hôte. Ton clavier et ta souris reprennent dès qu’il y revient.',
     gameClosed:
       'Le jeu s’est fermé chez l’hôte. Reste là : la partie reprend dès qu’il le relance.',
+    halted: 'L’hôte a mis la partie en pause. Elle reprend dès qu’il le décide.',
     menu: 'Menu',
     closeMenu: 'Fermer le menu',
     fullscreen: 'Plein écran',
@@ -969,6 +1012,27 @@ const en = {
     next: 'Older',
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     seeAll: 'See all',
+  },
+  seats: {
+    title: 'Controllers',
+    lead: 'Drag a player onto another controller to swap their places.',
+    free: 'Free',
+    withPad: (name: string, pad: number) => `${name}, their controller ${pad}`,
+    moveLabel: (name: string) => `${name}’s controller`,
+  },
+  touch: {
+    edit: 'Arrange the buttons',
+    editTitle: 'Touch controller layout',
+    preset: 'Layout',
+    presets: { modern: 'Modern', retro: 'Retro', fighting: 'Fighting', racing: 'Racing' },
+    pickOne: 'Tap a button to change its size',
+    size: (name: string) => `Size of ${name}`,
+    opacity: 'Opacity',
+    reset: 'Reset',
+    done: 'Done',
+    dpad: 'Directional pad',
+    stickZone: 'Stick: wherever the thumb lands',
+    editHelp: 'Drag a button to move it.',
   },
   lag: {
     title: 'Why is it lagging?',
@@ -1371,6 +1435,9 @@ const en = {
         'A small window stays over the game: code, guests, permissions, stop. Guests do not see it.',
       awake: 'Keep the computer awake',
       awakeHelp: 'The computer and screen do not sleep while a game is running.',
+      relaunch: 'Start the game again if it closes',
+      relaunchHelp:
+        'If the game crashes or closes, Couchwarp starts it again while guests wait. No more than three times in ten minutes.',
       focus: 'Pause keyboards outside the game',
       focusHelp:
         'Guests’ keys wait while the game window is not in front. On a Mac they only reach the game anyway.',
@@ -1504,6 +1571,21 @@ const en = {
       'The game closed. The room stays open for 15 minutes and guests wait: start the game again, sharing picks up on its own.',
     relaunch: 'Start the game again',
     relaunching: 'Starting…',
+    gamesTitle: 'Your games',
+    gamesLead: 'Start a game: its window is picked as soon as it opens.',
+    gamesFewer: 'Fewer',
+    stores: { steam: 'Steam', epic: 'Epic Games' },
+    gameStart: 'Start',
+    gameStarting: 'Starting…',
+    gameNoWindow: (name: string) =>
+      `${name}’s window did not show up. If the game is open, pick its window in the list.`,
+    autoRelaunching:
+      'The game closed: Couchwarp starts it again. Guests wait, sharing picks up on its own.',
+    halt: 'Pause',
+    resume: 'Resume',
+    haltShortcut: 'Also with Ctrl+Alt+P, even from the game',
+    halted:
+      'Game paused: guests see a frozen picture and nothing they do reaches the game. Resume with the button or Ctrl+Alt+P.',
     relaunchFailed:
       'The game could not be started. Start it yourself: sharing picks up as soon as its window opens.',
     inputPermissionLinux:
@@ -1602,6 +1684,9 @@ const en = {
     connecting: 'Connecting to the game…',
     noKey: 'This console link is incomplete. Open the one the host app shows.',
     inviteLabel: 'Invite link',
+    qr: 'QR code',
+    qrLabel: (code: string) => `QR code of game ${code}`,
+    qrHelp: 'Scan it with a phone’s camera to join.',
     copy: 'Copy',
     copied: 'Copied',
     settingsTitle: 'Settings',
@@ -1846,6 +1931,7 @@ const en = {
       'The game is no longer in front on the host’s computer. Your keyboard and mouse come back as soon as it is.',
     gameClosed:
       'The game closed on the host’s computer. Stay here: the game goes on as soon as they start it again.',
+    halted: 'The host paused the game. It goes on as soon as they decide.',
     menu: 'Menu',
     closeMenu: 'Close menu',
     fullscreen: 'Full screen',

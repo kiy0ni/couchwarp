@@ -15,6 +15,7 @@ import {
   type RejectReason,
   type RoomSettings,
   type RoomState,
+  type SeatedPad,
   type WaitingGuest,
 } from '@couchwarp/protocol'
 
@@ -69,6 +70,8 @@ export interface Snapshot {
   bans: string[]
   turnEndsAt: number | null
   chat: ChatMessage[]
+  /** As the host last said; rooms saved before slots were shared have none. */
+  slots?: SeatedPad[]
 }
 
 export type Outcome =
@@ -81,6 +84,8 @@ export type Outcome =
       admitted?: Member
       /** Turned away at the door. */
       refused?: GuestId
+      /** Two player slots to swap: only the host can move controllers, so it is told. */
+      swap?: { from: number; to: number }
     }
   | { ok: false; reason: 'forbidden' | 'unknown-guest' | 'too-fast' | 'not-allowed' }
 
@@ -171,7 +176,13 @@ export class RoomModel {
       turnEndsAt: this.snapshot.turnEndsAt,
       publicRefused: this.publicRefused(policy),
       relayAvailable: policy.relayAvailable,
+      slots: this.snapshot.slots ?? [],
     }
+  }
+
+  /** The host's latest list of seated controllers; seats of people no longer here go. */
+  setSlots(slots: SeatedPad[]): void {
+    this.snapshot.slots = slots.filter((seat) => this.find(seat.guestId))
   }
 
   /**
@@ -299,6 +310,10 @@ export class RoomModel {
           : FORBIDDEN
       case 'close':
         return role === 'host' ? { ok: true, closed: true } : FORBIDDEN
+      case 'swap-slots':
+        return role === 'host' || role === 'moderator'
+          ? { ok: true, swap: { from: command.from, to: command.to } }
+          : FORBIDDEN
     }
   }
 

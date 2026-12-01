@@ -198,7 +198,7 @@ async fn main() -> Result<()> {
                 ),
                 Event::InputPermission { allowed: true } => info!("guests' keys reach the game"),
                 // The host loop already logs these.
-                Event::InputPaused { .. } | Event::GameClosed { .. } => {}
+                Event::InputPaused { .. } | Event::GameClosed { .. } | Event::Halted { .. } => {}
                 Event::PublicNeedsAccount => warn!(
                     "--public needs an account: run `couchwarp-host login` first; the game \
                      stays unlisted"
@@ -209,7 +209,9 @@ async fn main() -> Result<()> {
     let stop = async {
         let _ = tokio::signal::ctrl_c().await;
     };
-    let outcome = session::run(&window, options, token, events_tx, stop).await;
+    // The command line has no panic button: the sender lives as long as the session.
+    let (_halt, halts) = tokio::sync::mpsc::unbounded_channel();
+    let outcome = session::run(&window, options, token, events_tx, halts, stop).await;
     let _ = printer.await;
     outcome
 }

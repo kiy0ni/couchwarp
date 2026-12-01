@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { ConfirmButton } from '../components/ConfirmButton'
 import { DoorRequests } from '../components/DoorRequests'
 import { GameClosedNotice } from '../components/GameClosedNotice'
+import { HaltButton, HaltedNotice } from '../components/HaltButton'
 import { Icon } from '../components/Icon'
 import { GUEST_INPUTS, INPUT_ICONS, inputsOf } from '../components/MemberList'
 import { t } from '../i18n'
@@ -282,7 +283,13 @@ function Panel({
         )}
       </div>
 
-      {live.gameClosed && <GameClosedNotice canRelaunch={live.canRelaunch === true} />}
+      {live.halted && <HaltedNotice />}
+      {live.gameClosed && (
+        <GameClosedNotice
+          canRelaunch={live.canRelaunch === true}
+          relaunching={live.relaunching === true}
+        />
+      )}
       {room && <DoorRequests room={room} onCommand={command} compact />}
 
       <section className="host-panel__members" aria-label={t.room.membersTitle}>
@@ -332,6 +339,7 @@ function Panel({
         >
           {t.bubble.openApp}
         </button>
+        {live.halted !== undefined && <HaltButton halted={live.halted} small />}
         <ConfirmButton
           className="button button--danger button--small"
           question={t.bubble.stopQuestion}

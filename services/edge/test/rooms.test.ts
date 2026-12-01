@@ -176,6 +176,18 @@ describe('managing a room', () => {
     expect(log.results).toEqual([{ action: 'ban', target_name: 'Troll' }])
   })
 
+  it('shows who plays which player, and lets the host but not a player move them', async () => {
+    const { host, code } = await openRoom()
+    const { guest, guestId } = await joined(code, 'Léa')
+    host.send({ type: 'slots', slots: [{ slot: 1, guestId, pad: 0 }] })
+    expect((await guest.latestState()).slots).toEqual([{ slot: 1, guestId, pad: 0 }])
+
+    guest.send({ type: 'swap-slots', from: 1, to: 2 })
+    host.send({ type: 'swap-slots', from: 1, to: 2 })
+    expect(await host.next('swap-slots')).toEqual({ type: 'swap-slots', from: 1, to: 2 })
+    expect(host.received('swap-slots')).toBe(0)
+  })
+
   it('shares chat with everyone in the room', async () => {
     const { host, code } = await openRoom()
     const { guest, guestId } = await joined(code, 'Léa')

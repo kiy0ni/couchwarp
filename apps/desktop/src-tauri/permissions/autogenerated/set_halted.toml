@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-halted"
+description = "Enables the set_halted command without any pre-configured scope."
+commands.allow = ["set_halted"]
+
+[[permission]]
+identifier = "deny-set-halted"
+description = "Denies the set_halted command without any pre-configured scope."
+commands.deny = ["set_halted"]
