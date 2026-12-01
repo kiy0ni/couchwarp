@@ -5,8 +5,17 @@
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "../../apps/web/dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // Pages go through the Worker, which fills in link previews (src/pages.ts); files do not.
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/covers/*",
+      "!/*.png",
+      "!/*.svg",
+      "!/manifest.webmanifest"
+    ]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]

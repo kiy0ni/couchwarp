@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { PadLayout } from './pad-layout'
+import type { TouchCustom, TouchPreset } from './touch-layouts'
 
 /**
  * Choices kept on this device, from the Settings page: how games look and behave for
@@ -25,6 +26,9 @@ export interface Preferences {
   nintendoLetters: boolean
   /** Remapping and sticks, per controller model (`layoutKey`). */
   padLayouts: Record<string, PadLayout>
+  /** The touch controller's layout, and what this player changed in each. */
+  touchPreset: TouchPreset
+  touchCustom: Partial<Record<TouchPreset, TouchCustom>>
   /** The phone's own gyroscope moves the touch controller. */
   phoneMotion: boolean
   /** Mouse movement multiplier, 0.25 to 3. */
@@ -63,6 +67,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   padType: 'xbox360',
   nintendoLetters: true,
   padLayouts: {},
+  touchPreset: 'modern',
+  touchCustom: {},
   phoneMotion: false,
   mouseSpeed: 1,
   bubble: { x: 0.5, y: 0.02 },

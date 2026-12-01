@@ -27,6 +27,7 @@ import {
 } from '../lib/use-input'
 import { countdown, useNow } from '../lib/use-now'
 import { type Measures, useStream } from '../lib/use-stream'
+import { useWakeLock } from '../lib/use-wake-lock'
 
 /** Below this many frames a second, the picture is still and its latency is not shown. */
 const MEASURED_FPS = 10
@@ -41,6 +42,16 @@ async function enterFullscreen(element: HTMLElement): Promise<void> {
   await element.requestFullscreen({ navigationUI: 'hide' })
   // Chromium only: Escape and system shortcuts reach the game instead of the browser.
   await (navigator as KeyboardLockNavigator).keyboard?.lock()
+  // Phones turn to landscape, the shape of the picture; only possible in full screen,
+  // and refused by desktops and iPhones, which is fine.
+  await (screen.orientation as LockableOrientation | undefined)
+    ?.lock?.('landscape')
+    .catch(() => undefined)
+}
+
+/** `ScreenOrientation.lock` is not in every TypeScript DOM library yet. */
+interface LockableOrientation {
+  lock?(orientation: 'landscape'): Promise<void>
 }
 
 /**
@@ -81,12 +92,14 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
   const [chatOpen, setChatOpen] = useState(false)
   const [reporting, setReporting] = useState<ReportTarget | null>(null)
   const stream = useStream(code, name, video, onEnd)
+  useWakeLock(!stream.waiting)
   const { room, me, session } = stream
   const gamepads = useGamepads()
   const [touchScreen] = useState(() => matchMedia('(pointer: coarse)').matches)
   const prefs = usePreferences()
   const [keyboardChoice, setKeyboardChoice] = useState<'keys' | 'pad' | null>(null)
   const [touchWanted, setTouchWanted] = useState(() => preferences().touchPad)
+  const [editingTouch, setEditingTouch] = useState(false)
   const touch = useRef<PadState | null>(null)
 
   // Until the room state arrives, the guest is taken as a player: the host checks anyway.
@@ -256,7 +269,13 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
         </p>
       )}
 
-      {showTouch && <TouchPad state={touch} />}
+      {showTouch && (
+        <TouchPad
+          state={touch}
+          editing={editingTouch}
+          onDoneEditing={() => setEditingTouch(false)}
+        />
+      )}
 
       <GameBubble
         unread={notices.unread}
@@ -375,6 +394,18 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
                 ]}
                 onChange={(value) => setTouchWanted(value === 'show')}
               />
+            )}
+            {showTouch && (
+              <button
+                type="button"
+                className="button button--secondary button--small"
+                onClick={() => {
+                  menu.current?.close()
+                  setEditingTouch(true)
+                }}
+              >
+                {t.touch.edit}
+              </button>
             )}
           </div>
         )}
