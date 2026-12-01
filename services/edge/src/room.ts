@@ -345,7 +345,11 @@ export class Room extends DurableObject<Env> {
     const [client, server] = pair()
     this.ctx.acceptWebSocket(server, ['host'])
     server.serializeAttachment({ role: 'host' } satisfies Peer)
-    server.send(json<EdgeToHost>({ type: 'room-created', code, consoleKey: meta.consoleKey }))
+    // With a relay, the host keeps one too: from a network that blocks UDP, it is the way in.
+    const iceServers = relayConfigured(this.env) ? await iceServersFor(this.env) : []
+    server.send(
+      json<EdgeToHost>({ type: 'room-created', code, consoleKey: meta.consoleKey, iceServers }),
+    )
     if (arrival.account) await this.recordJoin(model, arrival.account.userId, true)
     await this.changed(model)
     return new Response(null, { status: 101, webSocket: client })

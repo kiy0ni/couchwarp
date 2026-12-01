@@ -1,7 +1,7 @@
 //! The host's WebSocket to the room server: opens the room, then relays negotiation.
 
 use anyhow::{Context, Result, bail};
-use couchwarp_protocol::signal::{EdgeToHost, HostToEdge};
+use couchwarp_protocol::signal::{EdgeToHost, HostToEdge, IceServer};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -18,6 +18,8 @@ pub struct Room {
     pub code: String,
     /// Opens the host console: `{server}/{code}/console#key={console_key}`.
     pub console_key: String,
+    /// The server's relay, when it has one, with credentials for this room.
+    pub ice_servers: Vec<IceServer>,
     pub incoming: mpsc::UnboundedReceiver<RoomEvent>,
     pub outgoing: mpsc::UnboundedSender<HostToEdge>,
     /// Pictures of the game for the public list, sent as binary messages.
@@ -51,14 +53,18 @@ pub async fn open_room(server: &str, token: Option<&str>) -> Result<Room> {
         .with_context(|| format!("cannot reach the room server at {url}"))?;
     let (mut sink, mut source) = socket.split();
 
-    let (code, console_key) = loop {
+    let (code, console_key, ice_servers) = loop {
         let message = source
             .next()
             .await
             .context("the room server closed before opening a room")??;
         if let Message::Text(text) = message {
             match serde_json::from_str(&text) {
-                Ok(EdgeToHost::RoomCreated { code, console_key }) => break (code, console_key),
+                Ok(EdgeToHost::RoomCreated {
+                    code,
+                    console_key,
+                    ice_servers,
+                }) => break (code, console_key, ice_servers),
                 Ok(other) => bail!("expected a new room, got {other:?}"),
                 Err(error) => bail!("unreadable message from the room server: {error}"),
             }
@@ -121,6 +127,7 @@ pub async fn open_room(server: &str, token: Option<&str>) -> Result<Room> {
     Ok(Room {
         code,
         console_key,
+        ice_servers,
         incoming,
         outgoing,
         thumbnails,

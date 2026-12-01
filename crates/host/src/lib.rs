@@ -38,6 +38,7 @@ mod software_h264;
 mod stats;
 mod stun;
 mod thumbnail;
+mod turn;
 mod video;
 #[cfg(any(windows, test))]
 mod xinput;

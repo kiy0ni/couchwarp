@@ -1,4 +1,5 @@
-//! Linux host backend: X11 window capture (games under XWayland included), OpenH264,
+//! Linux host backend: X11 window capture (games under XWayland included), H.264 on the
+//! graphics card through VA-API when ffmpeg can (`vaapi.rs`) and OpenH264 otherwise,
 //! `uinput` virtual devices for keys, mice and controllers, PulseAudio or PipeWire for the
 //! game's sound.
 //!
@@ -10,6 +11,7 @@ pub mod capture;
 pub use super::openh264 as encoder;
 mod input;
 mod sound;
+pub(crate) mod vaapi;
 mod x11;
 
 pub use input::InputSink;
