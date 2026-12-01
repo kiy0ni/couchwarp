@@ -75,6 +75,8 @@ export interface StartRequest {
   bubble: boolean
   /** The game starts again on its own if it closes. Ignored by apps before 0.3.0. */
   autoRelaunch: boolean
+  /** The game on the host's Discord profile, with a Join button or not. */
+  discord: { clientId: string; joinButton: boolean } | null
   /** UDP port for guests, 0 for any. */
   port: number
   stun: string

@@ -12,6 +12,8 @@ import {
 import { type FormEvent, useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { type ConsoleEnd, ConsoleSession } from '../lib/console-session'
+import { type AnnounceResult, announce } from '../lib/discord'
+import { usePreferences } from '../lib/preferences'
 import { ChatPanel } from './ChatPanel'
 import { Choice } from './Choice'
 import { ConfirmButton } from './ConfirmButton'
@@ -155,11 +157,42 @@ export function InviteLink({ code }: { code: string }) {
           {t.console.qr}
         </button>
       </div>
+      <DiscordAnnounce code={code} />
       {showQr && (
         <div className="invite__qr">
           <QrCode text={link} label={t.console.qrLabel(code)} />
           <p className="menu__note">{t.console.qrHelp}</p>
         </div>
+      )}
+    </div>
+  )
+}
+
+/** Posts the game in the host's Discord channel, once a webhook is set in the settings. */
+function DiscordAnnounce({ code }: { code: string }) {
+  const { discordWebhook } = usePreferences()
+  const [result, setResult] = useState<AnnounceResult | 'sending' | null>(null)
+  if (!discordWebhook) return null
+  const c = t.console
+  return (
+    <div className="invite__discord">
+      <button
+        type="button"
+        className="button button--secondary button--small"
+        disabled={result === 'sending'}
+        onClick={() => {
+          setResult('sending')
+          announce(discordWebhook, code)
+            .then(setResult)
+            .catch(() => setResult('failed'))
+        }}
+      >
+        {result === 'sending' ? c.announcing : c.announce}
+      </button>
+      {result && result !== 'sending' && (
+        <p className="menu__note" role="status">
+          {c.announced[result]}
+        </p>
       )}
     </div>
   )

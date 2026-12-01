@@ -379,6 +379,7 @@ const fr: Strings = {
       network: 'Réseau',
       shortcuts: 'Raccourcis',
       controllers: 'Manettes',
+      discord: 'Discord',
       account: 'Compte',
       app: 'Application',
     },
@@ -388,6 +389,7 @@ const fr: Strings = {
       network: 'Réseau de l’hôte',
       shortcuts: 'Raccourcis en jeu',
       controllers: 'Tester tes manettes',
+      discord: 'Discord',
       account: 'Ton compte',
       app: 'Application',
     },
@@ -401,6 +403,24 @@ const fr: Strings = {
         'Chaque manette branchée reçoit un numéro de joueur. Appuie sur ses boutons pour vérifier qu’elle répond.',
       account: 'Un compte garde tes amis, ton historique et permet d’héberger en public.',
       app: 'Langue, version et informations.',
+      discord: 'Montre tes parties sur Discord et invite ton serveur en un clic.',
+    },
+    discord: {
+      status: 'Ma partie sur mon profil Discord',
+      statusHelp:
+        'Pendant que tu héberges, ton profil affiche le jeu et le nombre de joueurs. Il faut l’application Discord ouverte sur cet ordinateur.',
+      join: 'Bouton « Rejoindre » sur mon profil',
+      joinHelp:
+        'Ceux qui voient ton profil peuvent ouvrir le lien de la partie. Ils attendent quand même ton accord pour entrer, sauf si tu as changé « Qui peut entrer ».',
+      webhook: 'Webhook de ton serveur',
+      webhookHelp:
+        'Pour annoncer tes parties dans un salon : dans Discord, Paramètres du salon > Intégrations > Webhooks, crée-en un et colle son URL ici. Elle reste sur cet appareil.',
+      webhookInvalid:
+        'Ce n’est pas une adresse de webhook Discord. Copie-la depuis Intégrations > Webhooks.',
+      commands: 'Commandes /couchwarp',
+      commandsHelp:
+        '/couchwarp parties montre les parties publiques, /couchwarp partie montre une partie avec un bouton pour la rejoindre. Sur un serveur ou pour toi seul.',
+      commandsAction: 'Ajouter à Discord',
     },
     game: {
       fullscreen: 'Plein écran au lancement',
@@ -696,6 +716,15 @@ const fr: Strings = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code de la partie ${code}`,
     qrHelp: 'À scanner avec l’appareil photo d’un téléphone pour rejoindre.',
+    announce: 'Annoncer sur Discord',
+    announcing: 'Envoi…',
+    announced: {
+      sent: 'Partie annoncée sur ton serveur.',
+      'webhook-gone':
+        'Ce webhook n’existe plus. Crée-en un autre dans Discord et colle-le dans Paramètres > Discord.',
+      'too-many': 'Assez d’annonces pour cette heure.',
+      failed: 'Discord n’a pas pris l’annonce. Réessaie dans un moment.',
+    },
     copy: 'Copier',
     copied: 'Copié',
     settingsTitle: 'Réglages',
@@ -1375,6 +1404,7 @@ const en = {
       network: 'Network',
       shortcuts: 'Shortcuts',
       controllers: 'Controllers',
+      discord: 'Discord',
       account: 'Account',
       app: 'App',
     },
@@ -1384,6 +1414,7 @@ const en = {
       network: 'Host network',
       shortcuts: 'In-game shortcuts',
       controllers: 'Test your controllers',
+      discord: 'Discord',
       account: 'Your account',
       app: 'App',
     },
@@ -1397,6 +1428,24 @@ const en = {
         'Each connected controller gets a player number. Press its buttons to check it answers.',
       account: 'An account keeps your friends and history, and lets you host publicly.',
       app: 'Language, version and information.',
+      discord: 'Show your games on Discord and invite your server in one click.',
+    },
+    discord: {
+      status: 'My game on my Discord profile',
+      statusHelp:
+        'While you host, your profile shows the game and the number of players. The Discord app must be open on this computer.',
+      join: '“Join” button on my profile',
+      joinHelp:
+        'Those who see your profile can open the game’s link. They still wait for your yes to come in, unless you changed “Who can come in”.',
+      webhook: 'Your server’s webhook',
+      webhookHelp:
+        'To announce your games in a channel: in Discord, Channel settings > Integrations > Webhooks, make one and paste its URL here. It stays on this device.',
+      webhookInvalid:
+        'This is not a Discord webhook address. Copy it from Integrations > Webhooks.',
+      commands: '/couchwarp commands',
+      commandsHelp:
+        '/couchwarp parties shows public games, /couchwarp partie shows one game with a button to join it. On a server or just for you.',
+      commandsAction: 'Add to Discord',
     },
     game: {
       fullscreen: 'Full screen at start',
@@ -1687,6 +1736,15 @@ const en = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code of game ${code}`,
     qrHelp: 'Scan it with a phone’s camera to join.',
+    announce: 'Announce on Discord',
+    announcing: 'Sending…',
+    announced: {
+      sent: 'Game announced on your server.',
+      'webhook-gone':
+        'This webhook no longer exists. Make another in Discord and paste it in Settings > Discord.',
+      'too-many': 'Enough announcements for this hour.',
+      failed: 'Discord did not take the announcement. Try again in a moment.',
+    },
     copy: 'Copy',
     copied: 'Copied',
     settingsTitle: 'Settings',

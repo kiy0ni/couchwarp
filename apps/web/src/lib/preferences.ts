@@ -53,6 +53,12 @@ export interface Preferences {
   hostBubble: boolean
   /** Host app: the game starts again on its own if it closes. */
   hostAutoRelaunch: boolean
+  /** Host app: the game shows on the host's Discord profile while it runs. */
+  hostDiscordStatus: boolean
+  /** Host app: that status has a Join button, for anyone who sees the profile. */
+  hostDiscordJoin: boolean
+  /** A webhook of the host's Discord server, to announce games in one of its channels. */
+  discordWebhook: string
   /** Host app: UDP port for guests, 0 for any free one. */
   hostPort: number
   /** Host app: STUN server that tells this computer its public address. */
@@ -83,6 +89,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hostSystemPointer: false,
   hostBubble: true,
   hostAutoRelaunch: true,
+  hostDiscordStatus: true,
+  hostDiscordJoin: false,
+  discordWebhook: '',
   hostPort: 0,
   hostStun: 'stun.cloudflare.com:3478',
 }

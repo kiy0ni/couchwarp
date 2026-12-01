@@ -115,6 +115,21 @@ Une fois l'adresse du site connue :
   - Branding : page d'accueil `<PUBLIC_URL>/`, confidentialité et conditions comme ci-dessus, domaine autorisé.
   - Audience : « Publish app » quand le site est prêt. Avec les seules permissions `openid` et `profile`, Google ne demande pas de vérification, sauf si un logo est ajouté.
 
+### Commandes /couchwarp et statut Discord
+
+La même application Discord sert à la connexion, au statut des hôtes (« Overcooked 2, 2 sur 5 », son identifiant passe par `/api/config`) et aux commandes `/couchwarp`.
+
+1. Dans le portail des développeurs Discord, page **General Information** de l'application : copier la **Public Key**, puis `wrangler secret put DISCORD_PUBLIC_KEY`.
+2. Même page, **Interactions Endpoint URL** : `https://<site>/api/discord/interactions`. Discord l'essaie aussitôt ; le site doit déjà avoir la clé.
+3. Page **Installation** : cocher « Guild Install » et « User Install », portée `applications.commands`.
+4. Page **Bot** : réinitialiser le jeton, puis déclarer les commandes une fois, sans le garder :
+
+```sh
+DISCORD_APPLICATION_ID=<id> DISCORD_BOT_TOKEN=<jeton> node tools/discord/register.mjs
+```
+
+Les annonces par webhook ne demandent rien : chaque hôte colle l'URL d'un webhook de son serveur dans Paramètres > Discord.
+
 ## 6. Application et hôte
 
 L'application montre le site écrit dans `apps/desktop/src-tauri/tauri.conf.json` (`build.frontendDist`) et l'autorise dans `capabilities/site.json` : change les deux si l'adresse change. L'adresse des mises à jour (`plugins.updater.endpoints`) suit la même règle.

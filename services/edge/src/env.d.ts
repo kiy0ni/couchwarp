@@ -12,6 +12,8 @@ interface Env {
   TURN_SECRET?: string
   DISCORD_CLIENT_ID?: string
   DISCORD_CLIENT_SECRET?: string
+  /** The Discord application's public key, which signs the `/couchwarp` commands. */
+  DISCORD_PUBLIC_KEY?: string
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
   /** Where the desktop app installers are, shown on the Host page. Default: the latest release. */

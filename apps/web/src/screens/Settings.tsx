@@ -6,14 +6,16 @@ import { Select, SettingRow, Switch } from '../components/SettingRow'
 import { Shell } from '../components/Shell'
 import { VersionCheck } from '../components/UpdateButton'
 import { chosenLanguage, type LanguageChoice, setLanguage, t } from '../i18n'
+import { useServerConfig } from '../lib/config'
 import { isDesktop, system } from '../lib/desktop'
+import { DISCORD_WEBHOOK } from '../lib/discord'
 import { type Preferences, setPreferences, usePreferences } from '../lib/preferences'
 import { navigate } from '../lib/router'
 import { SHORTCUTS } from '../lib/use-input'
 import { AccountTab } from './settings/Account'
 import { ControllerTesters } from './settings/Controllers'
 
-type Tab = 'game' | 'host' | 'network' | 'shortcuts' | 'controllers' | 'account' | 'app'
+type Tab = 'game' | 'host' | 'network' | 'shortcuts' | 'controllers' | 'discord' | 'account' | 'app'
 
 /** The tabs, in order. Hosting and network settings only exist in the desktop app. */
 const TABS: readonly { id: Tab; path: string }[] = [
@@ -26,6 +28,7 @@ const TABS: readonly { id: Tab; path: string }[] = [
     : []),
   { id: 'shortcuts', path: '/settings/shortcuts' },
   { id: 'controllers', path: '/settings/controllers' },
+  { id: 'discord', path: '/settings/discord' },
   { id: 'account', path: '/settings/account' },
   { id: 'app', path: '/settings/app' },
 ]
@@ -66,6 +69,7 @@ export function Settings({ path }: { path: string }) {
           {tab === 'network' && <NetworkSettings />}
           {tab === 'shortcuts' && <Shortcuts />}
           {tab === 'controllers' && <ControllerTesters />}
+          {tab === 'discord' && <DiscordSettings />}
           {tab === 'account' && <AccountTab />}
           {tab === 'app' && <AppSettings />}
         </section>
@@ -207,6 +211,56 @@ function HostSettings() {
       )}
       {system === 'mac' && (
         <PreferenceSwitch name="hostSystemPointer" title={s.pointer} help={s.pointerHelp} />
+      )}
+    </div>
+  )
+}
+
+function DiscordSettings() {
+  const preferences = usePreferences()
+  const config = useServerConfig()
+  const s = t.settings.discord
+  const [webhook, setWebhook] = useState(preferences.discordWebhook)
+  const valid = webhook === '' || DISCORD_WEBHOOK.test(webhook.trim())
+  return (
+    <div className="settings__rows">
+      {isDesktop && (
+        <>
+          <PreferenceSwitch name="hostDiscordStatus" title={s.status} help={s.statusHelp} />
+          {preferences.hostDiscordStatus && (
+            <PreferenceSwitch name="hostDiscordJoin" title={s.join} help={s.joinHelp} />
+          )}
+        </>
+      )}
+      <SettingRow
+        id="discord-webhook"
+        title={s.webhook}
+        help={valid ? s.webhookHelp : s.webhookInvalid}
+      >
+        <input
+          id="discord-webhook"
+          className="input"
+          value={webhook}
+          spellCheck={false}
+          placeholder="https://discord.com/api/webhooks/…"
+          aria-invalid={!valid}
+          onChange={(event) => setWebhook(event.target.value)}
+          onBlur={() => {
+            if (valid) setPreferences({ discordWebhook: webhook.trim() })
+          }}
+        />
+      </SettingRow>
+      {config?.discord && (
+        <Fixed title={s.commands} help={s.commandsHelp}>
+          <a
+            className="button button--secondary button--small"
+            href={`https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(config.discord)}&scope=applications.commands`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {s.commandsAction}
+          </a>
+        </Fixed>
       )}
     </div>
   )
