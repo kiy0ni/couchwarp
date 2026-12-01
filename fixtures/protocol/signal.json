@@ -11,6 +11,12 @@
       "name": "Léa"
     },
     {
+      "type": "guest-joined",
+      "guestId": 7,
+      "name": "Léa",
+      "companionOf": 1
+    },
+    {
       "type": "guest-left",
       "guestId": 1
     },
@@ -289,6 +295,10 @@
     {
       "type": "rejected",
       "reason": "kicked"
+    },
+    {
+      "type": "pair-token",
+      "token": "q3Zp1-xY_8bN2mK7vR4tL0aW"
     }
   ],
   "guestToEdge": [
@@ -319,6 +329,9 @@
       "type": "kick",
       "guestId": 3,
       "ban": false
+    },
+    {
+      "type": "pair"
     }
   ],
   "consoleToEdge": [

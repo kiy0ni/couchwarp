@@ -7,6 +7,7 @@ import { KeyboardHelp } from '../components/KeyboardHelp'
 import { LatencyTest, WhyLag } from '../components/LagPanel'
 import { MemberList } from '../components/MemberList'
 import { PlayerBadge } from '../components/PlayerBadge'
+import { QrCode } from '../components/QrCode'
 import { ReportDialog, type ReportTarget } from '../components/ReportDialog'
 import { TouchPad } from '../components/TouchPad'
 import { t } from '../i18n'
@@ -88,6 +89,7 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const surface = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDialogElement>(null)
+  const pairDialog = useRef<HTMLDialogElement>(null)
   const chatDialog = useRef<HTMLDialogElement>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const [reporting, setReporting] = useState<ReportTarget | null>(null)
@@ -335,6 +337,39 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
       <ReportDialog target={reporting} onClose={() => setReporting(null)} />
 
       <dialog
+        ref={pairDialog}
+        className="menu"
+        aria-labelledby="pair-title"
+        onClose={() => surface.current?.focus()}
+      >
+        <h2 id="pair-title" className="menu__title">
+          {t.remote.pairTitle}
+        </h2>
+        <p className="menu__note">{t.remote.pairLead}</p>
+        {stream.pairToken ? (
+          <div className="pair__code">
+            <QrCode
+              text={`${location.origin}/${code}/pad#${stream.pairToken}`}
+              label={t.remote.pairLabel}
+            />
+          </div>
+        ) : (
+          <p className="menu__note" role="status">
+            {t.remote.connecting}
+          </p>
+        )}
+        <div className="menu__actions">
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => pairDialog.current?.close()}
+          >
+            {t.remote.close}
+          </button>
+        </div>
+      </dialog>
+
+      <dialog
         ref={chatDialog}
         className="menu menu--chat"
         aria-label={t.room.chatTitle}
@@ -431,6 +466,21 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
           </div>
         )}
         {keyboardMode === 'pad' && <KeyboardHelp />}
+        {padsPlay && !touchScreen && (
+          <div className="menu__settings">
+            <button
+              type="button"
+              className="button button--secondary button--small"
+              onClick={() => {
+                menu.current?.close()
+                session?.sendRoom({ type: 'pair' })
+                pairDialog.current?.showModal()
+              }}
+            >
+              {t.remote.pair}
+            </button>
+          </div>
+        )}
 
         {room && (
           <>

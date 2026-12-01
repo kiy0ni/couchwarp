@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use crate::net::Sockets;
 use anyhow::Result;
 use couchwarp_protocol::control::{GuestControl, HostControl};
+use couchwarp_protocol::input::TOUCH_PAD;
 use couchwarp_protocol::room::{
     Admission, GuestRole, Hotseat, HotseatMode, PadType, RoomSettings, RoomState, Visibility,
 };
@@ -138,6 +139,8 @@ pub struct Host {
     local_candidates: Vec<Candidate>,
     peers: Vec<Peer>,
     names: HashMap<GuestId, String>,
+    /// Phones playing as another guest's controller (`companion_of`): their input is theirs.
+    companions: HashMap<GuestId, GuestId>,
     /// Which guest drives each player slot, to play their controller as the type they chose.
     slot_owners: HashMap<u8, GuestId>,
     router: InputRouter,
@@ -187,6 +190,7 @@ impl Host {
             local_candidates,
             peers: Vec::new(),
             names: HashMap::new(),
+            companions: HashMap::new(),
             slot_owners: HashMap::new(),
             router: InputRouter::new(!game.focus_lock || in_front(game.pid)),
             sink: {
@@ -329,7 +333,7 @@ impl Host {
                 self.prepare_pads();
             }
             PeerEvent::Input(packet) => {
-                let actions = self.router.apply(guest, packet);
+                let actions = self.router.apply(self.player_of(guest), packet);
                 self.carry_out(actions);
             }
             PeerEvent::Control(GuestControl::Ping { t0 }) => {
@@ -353,7 +357,7 @@ impl Host {
                 }
             }
             PeerEvent::Control(GuestControl::PadRemoved { pad }) => {
-                let actions = self.router.remove_pad(guest, pad);
+                let actions = self.router.remove_pad(self.player_of(guest), pad);
                 self.carry_out(actions);
             }
             PeerEvent::KeyframeWanted => self.encoder.want_keyframe(),
@@ -448,16 +452,29 @@ impl Host {
 
     fn on_room_message(&mut self, message: EdgeToHost) {
         match message {
-            EdgeToHost::GuestJoined { guest_id, name } => {
-                info!(guest = guest_id, %name, "guest joined the room");
+            EdgeToHost::GuestJoined {
+                guest_id,
+                name,
+                companion_of,
+            } => {
+                info!(guest = guest_id, %name, ?companion_of, "guest joined the room");
                 self.names.insert(guest_id, name);
+                if let Some(player) = companion_of {
+                    self.companions.insert(guest_id, player);
+                }
             }
             EdgeToHost::GuestLeft { guest_id } => {
                 info!(guest = guest_id, "guest left the room");
                 self.names.remove(&guest_id);
                 self.peers.retain(|peer| peer.guest_id != guest_id);
                 self.ping.forget(guest_id);
-                let actions = self.router.forget_guest(guest_id);
+                let actions = if self.companions.contains_key(&guest_id) {
+                    let actions = self.drop_input_of(guest_id);
+                    self.companions.remove(&guest_id);
+                    actions
+                } else {
+                    self.router.forget_guest(guest_id)
+                };
                 self.carry_out(actions);
                 let changed = self.bitrate.remove(guest_id);
                 self.apply_bitrate(changed);
@@ -697,7 +714,7 @@ impl Host {
         self.peers.retain(Peer::is_alive);
         for guest in dead {
             info!(guest, "guest connection closed");
-            let actions = self.router.remove_guest(guest);
+            let actions = self.drop_input_of(guest);
             self.carry_out(actions);
             let changed = self.bitrate.remove(guest);
             self.apply_bitrate(changed);
@@ -720,6 +737,20 @@ impl Host {
             .get(&slot)
             .and_then(|guest| self.room_state.as_ref()?.member(*guest))
             .map_or(PadType::Xbox360, |member| member.pad_type)
+    }
+
+    /// Whose input a connection carries: a paired phone plays as its guest.
+    fn player_of(&self, guest: GuestId) -> GuestId {
+        self.companions.get(&guest).copied().unwrap_or(guest)
+    }
+
+    /// A connection is gone: what it held goes. A paired phone held its guest's touch
+    /// controller; the guest's own controllers stay.
+    fn drop_input_of(&mut self, guest: GuestId) -> Vec<Action> {
+        match self.companions.get(&guest) {
+            Some(&player) => self.router.remove_pad(player, TOUCH_PAD),
+            None => self.router.remove_guest(guest),
+        }
     }
 
     fn peer(&mut self, guest: GuestId) -> Option<&mut Peer> {

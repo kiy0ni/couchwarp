@@ -15,6 +15,17 @@ const fr: Strings = {
     pageOf: (page: number, pages: number) => `Page ${page} sur ${pages}`,
     seeAll: 'Tout voir',
   },
+  remote: {
+    title: 'Manette',
+    connecting: 'Connexion au jeu…',
+    ready: (code: string) => `Manette de la partie ${code}. L’image reste sur l’écran.`,
+    pair: 'Téléphone comme manette',
+    pairTitle: 'Joue avec ton téléphone',
+    pairLead:
+      'Scanne ce code avec l’appareil photo du téléphone : il devient ta manette, et l’image reste ici. Le code sert une fois, pendant 10 minutes.',
+    pairLabel: 'QR code pour appairer un téléphone',
+    close: 'Fermer',
+  },
   seats: {
     title: 'Manettes',
     lead: 'Fais glisser un joueur sur une autre manette pour échanger leurs places.',
@@ -1028,6 +1039,8 @@ const fr: Strings = {
       'room-closed': 'L’hôte a fermé la partie.',
       'console-key-invalid': 'Ce lien de console n’est plus valable.',
       refused: 'L’hôte n’a pas accepté ta demande pour cette partie.',
+      'pairing-expired':
+        'Ce code a déjà servi ou a expiré. Demande un nouveau QR code depuis le menu de la partie, sur l’écran.',
       'host-left': 'L’hôte a fermé la partie.',
       'connection-failed':
         'Impossible de joindre le PC de l’hôte. Son réseau ou le tien bloque peut-être les connexions directes.',
@@ -1048,6 +1061,17 @@ const en = {
     next: 'Older',
     pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
     seeAll: 'See all',
+  },
+  remote: {
+    title: 'Controller',
+    connecting: 'Connecting to the game…',
+    ready: (code: string) => `Controller for game ${code}. The picture stays on the screen.`,
+    pair: 'Phone as a controller',
+    pairTitle: 'Play with your phone',
+    pairLead:
+      'Scan this code with the phone’s camera: it becomes your controller, and the picture stays here. The code works once, for 10 minutes.',
+    pairLabel: 'QR code to pair a phone',
+    close: 'Close',
   },
   seats: {
     title: 'Controllers',
@@ -2047,6 +2071,8 @@ const en = {
       'room-closed': 'The host closed the game.',
       'console-key-invalid': 'This console link is no longer valid.',
       refused: 'The host did not let you into this game.',
+      'pairing-expired':
+        'This code was used already or has expired. Ask for a new QR code from the game menu, on the screen.',
       'host-left': 'The host closed the game.',
       'connection-failed':
         'Could not reach the host’s PC. Their network or yours may block direct connections.',

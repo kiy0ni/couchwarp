@@ -80,6 +80,8 @@ export function useStream(
   const [room, setRoom] = useState<RoomState | null>(null)
   const [chat, setChat] = useState<ChatMessage[]>([])
   const [bench, setBench] = useState<Bench>({ state: 'idle' })
+  /** The code a phone opens to become this guest's controller, once asked. */
+  const [pairToken, setPairToken] = useState<string | null>(null)
   const recorder = useRef<BenchRecorder | null>(null)
   const onEndRef = useRef(onEnd)
   useEffect(() => {
@@ -149,6 +151,7 @@ export function useStream(
             break
         }
       },
+      onPairToken: setPairToken,
       onEnd: (reason) => onEndRef.current(reason),
     })
     setSession(current)
@@ -289,5 +292,6 @@ export function useStream(
     forgetPad,
     bench,
     startBench,
+    pairToken,
   }
 }
