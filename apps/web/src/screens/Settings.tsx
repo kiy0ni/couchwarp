@@ -318,6 +318,7 @@ function AppSettings() {
           }}
         />
       </SettingRow>
+      <PreferenceSwitch name="errorReports" title={s.errorReports} help={s.errorReportsHelp} />
       {isDesktop ? (
         <VersionCheck />
       ) : (

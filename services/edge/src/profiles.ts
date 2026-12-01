@@ -10,13 +10,17 @@
  */
 
 import { currentUser, type User } from './auth/sessions'
-import { fromOurPages, json, problem } from './http'
+import { fromOurPages, json, problem, readCapped } from './http'
+import { allow } from './rate'
 import { isAdmin } from './reports'
 
 export const PROFILE_COLORS = ['coral', 'sky', 'lime', 'amber'] as const
 export type ProfileColor = (typeof PROFILE_COLORS)[number]
 
 const MAX_AVATAR_BYTES = 256 * 1024
+/** Pictures one account may upload per hour: trying a few is normal, a stream is not. */
+const AVATARS_PER_HOUR = 20
+const HOUR_MS = 60 * 60 * 1000
 const MIN_NAME = 2
 const MAX_NAME = 32
 /** Accounts made before this were there for the first games. */
@@ -103,10 +107,11 @@ export function imageType(bytes: Uint8Array): string | null {
 async function upload(request: Request, env: Env, user: User): Promise<Response> {
   const length = Number(request.headers.get('Content-Length') ?? 0)
   if (length > MAX_AVATAR_BYTES) return problem(413, 'avatar-too-large')
-  const bytes = new Uint8Array(await request.arrayBuffer())
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_AVATAR_BYTES) {
-    return problem(413, 'avatar-too-large')
+  if (!(await allow(env.DB, `avatar:${user.id}`, AVATARS_PER_HOUR, HOUR_MS))) {
+    return problem(429, 'too-many-attempts')
   }
+  const bytes = await readCapped(request, MAX_AVATAR_BYTES)
+  if (!bytes || bytes.byteLength === 0) return problem(413, 'avatar-too-large')
   const type = imageType(bytes)
   if (!type) return problem(415, 'not-an-image')
   const now = Date.now()

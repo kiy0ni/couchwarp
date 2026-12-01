@@ -7,10 +7,14 @@
  */
 
 import { json, problem } from './http'
+import { allow, networkBucket } from './rate'
 
 const FOUND_FOR_MS = 30 * 24 * 60 * 60 * 1000
 const MISSED_FOR_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_QUERY = 120
+/** Store searches one network may cause per 10 minutes; answers already known are free. */
+const STORE_SEARCHES = 60
+const STORE_WINDOW_MS = 10 * 60 * 1000
 const IMAGES = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
 export interface GameInfo {
@@ -28,7 +32,15 @@ export async function handleGames(request: Request, env: Env): Promise<Response 
   if (request.method !== 'GET') return problem(405, 'method-not-allowed')
   const query = searchParams.get('q') ?? ''
   if (!query.trim() || query.length > MAX_QUERY) return problem(400, 'invalid-query')
-  return json({ game: await lookUpGame(env.DB, query, Date.now()) }, 200, {
+  const now = Date.now()
+  const known = await isCached(env.DB, query, now)
+  if (
+    !known &&
+    !(await allow(env.DB, await networkBucket(request, 'games'), STORE_SEARCHES, STORE_WINDOW_MS))
+  ) {
+    return problem(429, 'too-many-searches')
+  }
+  return json({ game: await lookUpGame(env.DB, query, now) }, 200, {
     'Cache-Control': 'public, max-age=86400',
   })
 }
@@ -68,13 +80,8 @@ export async function cachedGame(db: D1Database, query: string): Promise<GameInf
 export async function lookUpGame(db: D1Database, query: string, now: number) {
   const key = normalizeGameName(query)
   if (!key) return null
-  const cached = await db
-    .prepare('SELECT app_id, name, fetched_at FROM game_lookups WHERE query = ?')
-    .bind(key)
-    .first<{ app_id: number | null; name: string | null; fetched_at: number }>()
-  const fresh =
-    cached && now - cached.fetched_at < (cached.app_id === null ? MISSED_FOR_MS : FOUND_FOR_MS)
-  if (cached && fresh) return cached.app_id ? info(cached.app_id, cached.name ?? query) : null
+  const cached = await freshLookup(db, key, now)
+  if (cached) return cached.app_id ? info(cached.app_id, cached.name ?? query) : null
 
   const found = await searchStore(query)
   await db
@@ -86,6 +93,22 @@ export async function lookUpGame(db: D1Database, query: string, now: number) {
     .bind(key, found?.id ?? null, found?.name ?? null, now)
     .run()
   return found ? info(found.id, found.name) : null
+}
+
+/** Whether `lookUpGame` would answer without asking the store. */
+async function isCached(db: D1Database, query: string, now: number): Promise<boolean> {
+  const key = normalizeGameName(query)
+  return !key || (await freshLookup(db, key, now)) !== null
+}
+
+async function freshLookup(db: D1Database, key: string, now: number) {
+  const cached = await db
+    .prepare('SELECT app_id, name, fetched_at FROM game_lookups WHERE query = ?')
+    .bind(key)
+    .first<{ app_id: number | null; name: string | null; fetched_at: number }>()
+  if (!cached) return null
+  const keptFor = cached.app_id === null ? MISSED_FOR_MS : FOUND_FOR_MS
+  return now - cached.fetched_at < keptFor ? cached : null
 }
 
 function info(appId: number, name: string): GameInfo {

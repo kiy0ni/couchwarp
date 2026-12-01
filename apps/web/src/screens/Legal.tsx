@@ -133,7 +133,7 @@ const TERMS: Record<'fr' | 'en', Page> = {
 const PRIVACY: Record<'fr' | 'en', Page> = {
   fr: {
     title: 'Confidentialité',
-    updated: 'Mise à jour le 20 novembre 2026',
+    updated: 'Mise à jour le 1er décembre 2026',
     sections: [
       {
         title: 'En bref',
@@ -175,6 +175,12 @@ const PRIVACY: Record<'fr' | 'en', Page> = {
         ],
       },
       {
+        title: 'Erreurs',
+        blocks: [
+          'Quand le site ou l’application rencontre une erreur, il envoie le message d’erreur, l’endroit du code concerné, la page (sans ce qui suit « ? » ou « # » dans son adresse), la version et le navigateur ou le système. Rien qui te désigne : ni compte, ni adresse IP, ni pseudo. Les erreurs identiques sont regroupées et effacées 30 jours après la dernière. Tu peux couper cet envoi dans Paramètres > Application.',
+        ],
+      },
+      {
         title: 'Modération',
         blocks: [
           'Les expulsions, bannissements et décisions de modération sont journalisés pendant 1 an. Un signalement traité est gardé 1 an après la décision.',
@@ -205,7 +211,7 @@ const PRIVACY: Record<'fr' | 'en', Page> = {
   },
   en: {
     title: 'Privacy',
-    updated: 'Updated on 20 November 2026',
+    updated: 'Updated on 1 December 2026',
     sections: [
       {
         title: 'In short',
@@ -244,6 +250,12 @@ const PRIVACY: Record<'fr' | 'en', Page> = {
         blocks: [
           'To play without delay, your browser connects straight to the host’s PC: you and the host can then see each other’s IP address, as in any online game between friends. Guests never connect to each other and do not see other guests’ addresses. In a public game, or when the host chooses so, you go through the relay: the host no longer sees your address.',
           'Players in the game see your name, avatar and messages. A public game shows everyone its name, its game, the host’s name, the players’ avatars and a small picture of the game, erased as soon as the game stops being public.',
+        ],
+      },
+      {
+        title: 'Errors',
+        blocks: [
+          'When the site or the app runs into an error, it sends the error message, the place in the code, the page (without what follows “?” or “#” in its address), the version and the browser or system. Nothing that points to you: no account, no IP address, no name. Identical errors are grouped and erased 30 days after the last one. You can turn this off in Settings > App.',
         ],
       },
       {

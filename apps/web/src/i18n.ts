@@ -398,6 +398,9 @@ const fr: Strings = {
       'Cette manette n’utilise pas la disposition standard : certains boutons peuvent être mélangés en jeu.',
     languageLabel: 'Langue',
     languageHelp: 'La langue de l’interface. La page se recharge.',
+    errorReports: 'Envoyer les erreurs',
+    errorReportsHelp:
+      'Quand Couchwarp plante ou rencontre une erreur, ce qui s’est passé part à l’équipe : le message, la version et le système. Jamais ton compte, ton adresse ni ce que tu joues.',
     languages: { auto: 'Celle du système', fr: 'Français', en: 'English' },
     desktopApp: 'Couchwarp pour ordinateur',
     webApp: 'Couchwarp dans le navigateur',
@@ -720,6 +723,16 @@ const fr: Strings = {
       'account-suspended': 'Compte suspendu',
     },
     forbidden: 'Cette page est réservée à l’équipe de modération.',
+    errors: {
+      tab: 'Erreurs',
+      none: 'Aucune erreur reçue.',
+      sources: { web: 'Site', app: 'Application', host: 'Partie hébergée' },
+      version: (version: string) => `version ${version}`,
+      count: (count: number) => (count === 1 ? 'une fois' : `${count} fois`),
+      last: (date: string) => `Dernière le ${date}`,
+      stack: 'Pile d’appels',
+      fixed: 'Corrigée',
+    },
   },
   footer: {
     terms: 'Conditions',
@@ -760,6 +773,8 @@ const fr: Strings = {
     join: 'Rejoindre',
     looking: 'Recherche…',
     notFound: 'Aucune partie ouverte avec ce code. Vérifie-le avec l’hôte.',
+    tooManyCodes:
+      'Trop de codes essayés depuis ce réseau. Attends 10 minutes, ou demande le lien à l’hôte.',
     incomplete: 'Il manque des caractères : le code en compte six.',
     serverDown: 'Le serveur ne répond pas. Réessaie dans un instant.',
   },
@@ -1254,6 +1269,9 @@ const en = {
       'This controller does not use the standard layout: some buttons may be mixed up in game.',
     languageLabel: 'Language',
     languageHelp: 'The interface language. The page reloads.',
+    errorReports: 'Send errors',
+    errorReportsHelp:
+      'When Couchwarp crashes or runs into an error, what happened goes to the team: the message, the version and the system. Never your account, your address or what you play.',
     languages: { auto: 'Same as the system', fr: 'Français', en: 'English' },
     desktopApp: 'Couchwarp for desktop',
     webApp: 'Couchwarp in the browser',
@@ -1571,6 +1589,16 @@ const en = {
       'account-suspended': 'Account suspended',
     },
     forbidden: 'This page is for the moderation team.',
+    errors: {
+      tab: 'Errors',
+      none: 'No errors received.',
+      sources: { web: 'Site', app: 'App', host: 'Hosted game' },
+      version: (version: string) => `version ${version}`,
+      count: (count: number) => (count === 1 ? 'once' : `${count} times`),
+      last: (date: string) => `Last on ${date}`,
+      stack: 'Stack trace',
+      fixed: 'Fixed',
+    },
   },
   footer: {
     terms: 'Terms',
@@ -1609,6 +1637,8 @@ const en = {
     join: 'Join',
     looking: 'Looking…',
     notFound: 'No open game with this code. Check it with the host.',
+    tooManyCodes:
+      'Too many codes tried from this network. Wait 10 minutes, or ask the host for the link.',
     incomplete: 'Some characters are missing: the code has six.',
     serverDown: 'The server is not answering. Try again in a moment.',
   },

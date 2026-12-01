@@ -94,6 +94,15 @@ export interface AvailableUpdate {
   notes: string | null
 }
 
+/** A crash the app saved on its way down, sent once the window is back. */
+export interface CrashReport {
+  message: string
+  backtrace: string
+  version: string
+  /** The crash happened in a hosting session. */
+  hosting: boolean
+}
+
 /** Where an install has got to; `total` is null when the server gave no size. */
 export type UpdateProgress =
   | { step: 'downloading'; done: number; total: number | null }
@@ -141,6 +150,8 @@ export const desktop = {
   restartApp: () => invoke<void>('restart_app'),
   /** This app's version. */
   appVersion: () => invoke<string>('app_version'),
+  /** The crashes saved since the last call, removed from the disk as they are read. */
+  takeCrashReports: () => invoke<CrashReport[]>('take_crash_reports'),
   /** Looks for a newer version now; null when this one is the latest. */
   checkForUpdate: () => invoke<AvailableUpdate | null>('check_for_update'),
   /** The version the app found waiting, if any. Apps from before updates cannot answer. */

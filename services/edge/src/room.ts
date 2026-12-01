@@ -11,6 +11,7 @@ import {
   type RejectReason,
 } from '@couchwarp/protocol'
 import { publish, unpublish } from './directory'
+import { FloodGate } from './flood'
 import { lookUpGame } from './games'
 import { iceServersFor, relayConfigured } from './ice'
 import { factsFrom } from './reports'
@@ -31,6 +32,13 @@ const MAX_THUMBNAIL_BYTES = 128 * 1024
 const MAX_TEXT_MESSAGE = 64 * 1024
 /** How often a room wakes up to refresh its public row and check the turn timer. */
 const HEARTBEAT_MS = 60 * 1000
+/**
+ * What one guest may send per 10 seconds. Negotiation sends a burst of candidates at the
+ * start; commands (raise a hand, pick a controller) are a few per minute when playing.
+ */
+const SIGNALS_PER_WINDOW = 400
+const COMMANDS_PER_WINDOW = 40
+const FLOOD_WINDOW_MS = 10 * 1000
 
 type Peer =
   | { role: 'host' }
@@ -50,6 +58,8 @@ export interface Arrival {
 }
 
 export const ARRIVAL_HEADER = 'X-Couchwarp-Arrival'
+/** Set on answers about a room that does not exist, for the Worker to count guesses. */
+export const MISSED_HEADER = 'X-Couchwarp-Missed'
 
 /** WebSocket close codes in the private range, one per rejection. */
 const CLOSE_CODES: Record<RejectReason, number> = {
@@ -84,6 +94,8 @@ interface Meta {
  */
 export class Room extends DurableObject<Env> {
   private model: RoomModel | null = null
+  private readonly signals = new FloodGate(SIGNALS_PER_WINDOW, FLOOD_WINDOW_MS)
+  private readonly commands = new FloodGate(COMMANDS_PER_WINDOW, FLOOD_WINDOW_MS)
 
   override async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -91,8 +103,10 @@ export class Room extends DurableObject<Env> {
     const header = request.headers.get(ARRIVAL_HEADER)
     const arrival = header ? (JSON.parse(decodeURIComponent(header)) as Arrival) : null
     switch (route) {
-      case 'info':
-        return Response.json(await this.info())
+      case 'info': {
+        const info = await this.info()
+        return Response.json(info, info.open ? {} : { headers: { [MISSED_HEADER]: '1' } })
+      }
       case 'thumbnail':
         return this.thumbnail()
       case 'facts': {
@@ -177,8 +191,11 @@ export class Room extends DurableObject<Env> {
     text: string,
   ): Promise<void> {
     const parsed = parseGuestToEdge(text)
+    const gate = parsed?.type === 'signal' ? this.signals : this.commands
     if (!parsed) {
       socket.close(1008, 'invalid message')
+    } else if (!gate.admit(String(guestId), Date.now())) {
+      socket.close(1008, 'too many messages')
     } else if (model.isWaiting(guestId)) {
       // At the door, a guest can say nothing to anyone: they can only wait or leave.
       return
@@ -371,6 +388,8 @@ export class Room extends DurableObject<Env> {
       return
     }
     if (peer.role !== 'guest') return
+    this.signals.forget(String(peer.guestId))
+    this.commands.forget(String(peer.guestId))
     if (model.isWaiting(peer.guestId)) {
       // Left the door before an answer: the host never heard of them.
       model.leave(peer.guestId, Date.now())
@@ -641,7 +660,8 @@ function rejection(reason: RejectReason): Response {
   const [client, server] = pair()
   server.accept()
   reject(server, reason)
-  return new Response(null, { status: 101, webSocket: client })
+  const headers: HeadersInit = reason === 'room-not-found' ? { [MISSED_HEADER]: '1' } : {}
+  return new Response(null, { status: 101, webSocket: client, headers })
 }
 
 function reject(socket: WebSocket, reason: RejectReason): void {

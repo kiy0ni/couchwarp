@@ -3,7 +3,8 @@ import type { PadLayout } from './pad-layout'
 
 /**
  * Choices kept on this device, from the Settings page: how games look and behave for
- * this guest, and the host app's defaults. Nothing here leaves the device.
+ * this guest, and the host app's defaults. Nothing here leaves the device; `errorReports`
+ * only says whether error reports may.
  */
 export interface Preferences {
   /** Enter full screen as soon as the game starts. */
@@ -30,6 +31,8 @@ export interface Preferences {
   mouseSpeed: number
   /** Where the in-game bubble sits, as fractions of the screen. */
   bubble: { x: number; y: number }
+  /** Errors this device runs into are sent to the team, without anything personal. */
+  errorReports: boolean
 
   /** Host app: tallest picture sent, in pixels. */
   hostMaxHeight: 720 | 1080 | 1440
@@ -63,6 +66,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   phoneMotion: false,
   mouseSpeed: 1,
   bubble: { x: 0.5, y: 0.02 },
+  errorReports: true,
   hostMaxHeight: 1080,
   hostFps: 60,
   hostBitrate: 12,
