@@ -20,11 +20,17 @@ const IMAGES = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 export interface GameInfo {
   appId: number
   name: string
-  /** Wide picture, 460 by 215. */
+  /** Wide picture, 460 by 215, at the address the store gives. */
   header: string
-  /** Tall cover, 600 by 900; not every game has one, so pages fall back to the header. */
+  /**
+   * Tall cover, 600 by 900, at the classic address: games from before 2024 have one there,
+   * newer ones not always, so pages fall back to the header.
+   */
   cover: string
 }
+
+/** The store's own address of a picture: only its image servers are trusted. */
+const STORE_IMAGE = /^https:\/\/[a-z.]+\.steamstatic\.com\/[\w/.-]+\.jpg(\?t=\d+)?$/
 
 export async function handleGames(request: Request, env: Env): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url)
@@ -71,28 +77,29 @@ export function matchScore(query: string, title: string): number {
 /** What the cache already knows, without asking the store: for lists, which must stay fast. */
 export async function cachedGame(db: D1Database, query: string): Promise<GameInfo | null> {
   const row = await db
-    .prepare('SELECT app_id, name FROM game_lookups WHERE query = ?')
+    .prepare('SELECT app_id, name, header FROM game_lookups WHERE query = ?')
     .bind(normalizeGameName(query))
-    .first<{ app_id: number | null; name: string | null }>()
-  return row?.app_id ? info(row.app_id, row.name ?? query) : null
+    .first<{ app_id: number | null; name: string | null; header: string | null }>()
+  return row?.app_id ? info(row.app_id, row.name ?? query, row.header) : null
 }
 
 export async function lookUpGame(db: D1Database, query: string, now: number) {
   const key = normalizeGameName(query)
   if (!key) return null
   const cached = await freshLookup(db, key, now)
-  if (cached) return cached.app_id ? info(cached.app_id, cached.name ?? query) : null
+  if (cached) return cached.app_id ? info(cached.app_id, cached.name ?? query, cached.header) : null
 
   const found = await searchStore(query)
+  const header = found ? await storeHeader(found.id) : null
   await db
     .prepare(
-      `INSERT INTO game_lookups (query, app_id, name, fetched_at) VALUES (?, ?, ?, ?)
+      `INSERT INTO game_lookups (query, app_id, name, header, fetched_at) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (query) DO UPDATE SET app_id = excluded.app_id, name = excluded.name,
-         fetched_at = excluded.fetched_at`,
+         header = excluded.header, fetched_at = excluded.fetched_at`,
     )
-    .bind(key, found?.id ?? null, found?.name ?? null, now)
+    .bind(key, found?.id ?? null, found?.name ?? null, header, now)
     .run()
-  return found ? info(found.id, found.name) : null
+  return found ? info(found.id, found.name, header) : null
 }
 
 /** Whether `lookUpGame` would answer without asking the store. */
@@ -103,19 +110,25 @@ async function isCached(db: D1Database, query: string, now: number): Promise<boo
 
 async function freshLookup(db: D1Database, key: string, now: number) {
   const cached = await db
-    .prepare('SELECT app_id, name, fetched_at FROM game_lookups WHERE query = ?')
+    .prepare('SELECT app_id, name, header, fetched_at FROM game_lookups WHERE query = ?')
     .bind(key)
-    .first<{ app_id: number | null; name: string | null; fetched_at: number }>()
+    .first<{
+      app_id: number | null
+      name: string | null
+      header: string | null
+      fetched_at: number
+    }>()
   if (!cached) return null
   const keptFor = cached.app_id === null ? MISSED_FOR_MS : FOUND_FOR_MS
   return now - cached.fetched_at < keptFor ? cached : null
 }
 
-function info(appId: number, name: string): GameInfo {
+/** `header`: the store's address when it gave one; the classic one otherwise. */
+function info(appId: number, name: string, header: string | null): GameInfo {
   return {
     appId,
     name,
-    header: `${IMAGES}/${appId}/header.jpg`,
+    header: header ?? `${IMAGES}/${appId}/header.jpg`,
     cover: `${IMAGES}/${appId}/library_600x900.jpg`,
   }
 }
@@ -124,6 +137,26 @@ interface StoreItem {
   id?: unknown
   name?: unknown
   type?: unknown
+}
+
+/**
+ * The address of a game's wide picture, as the store gives it. Null when the store does
+ * not answer: the classic address then stands in, right for most games.
+ */
+async function storeHeader(appId: number): Promise<string | null> {
+  const url = new URL('https://store.steampowered.com/api/appdetails')
+  url.searchParams.set('appids', String(appId))
+  url.searchParams.set('filters', 'basic')
+  try {
+    const response = await fetch(url, { headers: { Accept: 'application/json' } })
+    if (!response.ok) return null
+    const body = (await response.json()) as Record<string, { data?: { header_image?: unknown } }>
+    const header = body[String(appId)]?.data?.header_image
+    return typeof header === 'string' && STORE_IMAGE.test(header) ? header : null
+  } catch (error) {
+    console.warn('Steam store details failed', error)
+    return null
+  }
 }
 
 /** The best matching game in the Steam store, or null. A store that fails is a miss. */

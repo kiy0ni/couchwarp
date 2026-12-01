@@ -4,10 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { matchScore, normalizeGameName } from '../src/games'
 import { SITE } from './helpers'
 
-function storeAnswers(items: unknown[]) {
-  return vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => Response.json({ total: items.length, items }))
+/** The store: search results, and details giving `header` as a game's picture. */
+function storeAnswers(items: unknown[], header?: string) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input))
+    if (url.pathname.endsWith('/appdetails')) {
+      const id = url.searchParams.get('appids') ?? ''
+      return Response.json({ [id]: { success: true, data: { header_image: header } } })
+    }
+    return Response.json({ total: items.length, items })
+  })
 }
 
 async function lookUp(q: string) {
@@ -39,7 +45,22 @@ describe('known games', () => {
     expect(first.game).toMatchObject({ appId: 285900, name: 'Gang Beasts' })
     expect(first.game?.header).toContain('/285900/header.jpg')
     await lookUp('gang beasts')
-    expect(store).toHaveBeenCalledTimes(1)
+    // One search and one details request, then the cache answers.
+    expect(store).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes the picture address the store gives, newer games keep theirs elsewhere', async () => {
+    const header =
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3812600/0a1b2c/header.jpg?t=1764590000'
+    storeAnswers([{ type: 'app', id: 3812600, name: 'ReStory: Chill Electronics Repairs' }], header)
+    const { game } = await lookUp('ReStory: Chill Electronics Repairs')
+    expect(game?.header).toBe(header)
+  })
+
+  it('refuses a picture address off the store’s image servers', async () => {
+    storeAnswers([{ type: 'app', id: 42, name: 'Odd Game' }], 'https://evil.test/header.jpg')
+    const { game } = await lookUp('Odd Game')
+    expect(game?.header).toContain('/42/header.jpg')
   })
 
   it('remembers a miss, and treats a failing store as one', async () => {

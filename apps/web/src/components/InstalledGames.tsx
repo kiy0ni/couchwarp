@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { t } from '../i18n'
 import { desktop, type InstalledGame } from '../lib/desktop'
+import { useKnownGame } from '../lib/games'
+import { GameCover } from './GameCover'
 
-const STEAM_IMAGES = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 /** A row, not a catalogue: the most recently played ones. */
 const SHOWN = 8
 
@@ -42,13 +43,7 @@ export function InstalledGames({
       <ul className="installed">
         {shown.map((game) => (
           <li key={game.id} className="installed__game">
-            <span className="installed__cover">
-              {game.steamAppId ? (
-                <img src={`${STEAM_IMAGES}/${game.steamAppId}/header.jpg`} alt="" loading="lazy" />
-              ) : (
-                <img src="/covers/generic.jpg" alt="" />
-              )}
-            </span>
+            <InstalledCover name={game.name} />
             <span className="installed__name">{game.name}</span>
             <span className="installed__store">{t.host.stores[game.store]}</span>
             <button
@@ -64,4 +59,13 @@ export function InstalledGames({
       </ul>
     </section>
   )
+}
+
+/**
+ * The game's picture, found by its name like any shared game: the store keeps newer
+ * games' pictures at addresses the app id alone cannot build.
+ */
+function InstalledCover({ name }: { name: string }) {
+  const known = useKnownGame(name)
+  return <GameCover sources={[known?.header]} className="installed__cover" />
 }
