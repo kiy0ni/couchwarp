@@ -33,7 +33,18 @@ node tools/bench/latency.mjs --site http://localhost:8787 --token <session> --ru
 node tools/bench/latency.mjs --site <site en ligne> --token <session> --relay-only
 ```
 
-Avec `--relay-only`, l'image passe par le relais TURN, donc vraiment par Internet, même avec l'hôte et l'invité sur la même machine.
+Avec `--relay-only`, l'image passe par le relais TURN, donc vraiment par Internet, même avec l'hôte et l'invité sur la même machine ; `--direct` l'en empêche (sans l'une ni l'autre, c'est le choix du salon : le relais, sur un serveur qui en a un). `--fullscreen` ouvre l'invité en plein écran.
+
+Dans Chromium, le rapport coupe aussi chaque image à son arrivée (`receiveTime`) : de la capture à l'arrivée (hôte, réseau, relais), puis de l'arrivée à l'écran (attente, décodage, affichage).
+
+Mesuré le 01/12/2026 sur un MacBook Air M3, hôte et invité sur la même machine, mire en 720p :
+
+| Chemin            | Médiane    | 95 %       | Capture → arrivée    | Arrivée → écran |
+| ----------------- | ---------- | ---------- | -------------------- | --------------- |
+| Direct            | 43 à 45 ms | 63 à 77 ms | 8,5 ms               | 34 à 37 ms      |
+| Relais Cloudflare | 56 ms      | 68 à 77 ms | (aller-retour 21 ms) | non mesuré      |
+
+L'hôte prend 7 ms, l'attente avant décodage 7,5 ms et le décodage 1,5 ms ; le reste de « arrivée → écran », 25 à 28 ms, est le circuit d'affichage de Chromium (deux images à 60 Hz), que le plein écran ne change pas. Le passer demandera de dessiner les images soi-même (WebCodecs). L'objectif des 40 ms entre deux réseaux n'est donc pas tenu dans un navigateur Chromium à 60 Hz.
 
 ## Lancer en local
 

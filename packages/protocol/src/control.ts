@@ -8,7 +8,10 @@ import { isFiniteNumber, isInteger, parseObject } from './validate'
 export type GuestControl =
   | { type: 'ping'; t0: number }
   | { type: 'pad-removed'; pad: number }
-  /** Every second: video packets lost in thousandths, and the 95th percentile latency. */
+  /**
+   * Every second: video packets lost in thousandths, and the 95th percentile latency, from
+   * capture to arrival where the browser tells arrivals, to the screen otherwise.
+   */
   | { type: 'quality'; lossPermille: number; latencyMs: number | null }
 
 export type HostControl =

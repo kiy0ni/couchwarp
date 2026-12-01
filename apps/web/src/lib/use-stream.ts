@@ -91,6 +91,8 @@ export function useStream(
   useEffect(() => {
     const clock = new ClockSync()
     const latency = new LatencyWindow()
+    /** Capture to arrival only, where the browser tells arrivals: what bitrate can change. */
+    const transit = new LatencyWindow()
     const frameTimes: number[] = []
     let epochMs: number | null = null
     let captureTimeKnown = true
@@ -189,9 +191,19 @@ export function useStream(
       } else if (epochMs !== null && offset !== null) {
         const shownAt = performance.timeOrigin + frame.expectedDisplayTime
         const hostShownAt = shownAt + offset
-        const ms = hostShownAt - captureTime(frame.rtpTimestamp, epochMs, hostShownAt)
+        const capturedAt = captureTime(frame.rtpTimestamp, epochMs, hostShownAt)
+        const ms = hostShownAt - capturedAt
         latency.add(ms, shownAt)
-        recorder.current?.addFrame(ms)
+        // Chromium says when the frame's last packet came in: the latency splits there,
+        // into the road to this device and what the device did with the frame.
+        const arrivedAt =
+          frame.receiveTime === undefined ? null : performance.timeOrigin + frame.receiveTime
+        if (arrivedAt !== null) transit.add(arrivedAt + offset - capturedAt, shownAt)
+        recorder.current?.addFrame(
+          ms,
+          arrivedAt === null ? null : arrivedAt + offset - capturedAt,
+          arrivedAt === null ? null : shownAt - arrivedAt,
+        )
       }
       frameRequest = element?.requestVideoFrameCallback(onFrame) ?? 0
     }
@@ -225,7 +237,10 @@ export function useStream(
       if (!sample) return
       if (lastSample) {
         link = linkReport(lastSample, sample)
-        const p95 = latency.stats()?.p95
+        // The host lowers the bitrate when this grows. Display takes tens of milliseconds
+        // that no bitrate changes, so where the browser tells arrivals, only the way here
+        // counts.
+        const p95 = (transit.stats() ?? latency.stats())?.p95
         current.sendControl({
           type: 'quality',
           lossPermille: link.lossPermille,

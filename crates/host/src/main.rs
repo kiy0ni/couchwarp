@@ -87,8 +87,13 @@ struct Args {
     public: bool,
 
     /// Guests connect through the relay only, so nobody learns another's address
-    #[arg(long)]
+    #[arg(long, conflicts_with = "direct")]
     relay_only: bool,
+
+    /// Guests connect straight to this computer when they can, even if the server has a
+    /// relay: they see its address, and it sees theirs. Meant for friends and for measuring
+    #[arg(long)]
+    direct: bool,
 
     /// Let everyone in without asking. Otherwise each guest waits until someone admits
     /// them from the room's page
@@ -171,7 +176,13 @@ async fn main() -> Result<()> {
             game: args.game,
             max_players: args.players,
             public: args.public,
-            relay_only: args.relay_only,
+            relay_only: if args.relay_only {
+                Some(true)
+            } else if args.direct {
+                Some(false)
+            } else {
+                None
+            },
             admission: args.let_everyone_in.then_some(Admission::Open),
             turn_minutes: args.turn_minutes,
             ping_limit_ms: args.ping_limit,

@@ -422,7 +422,8 @@ Objectif : répondre à « est-ce qu'on fait au moins aussi bien que moonlight-w
 - Fait : hôte Windows (capture WGC, encodage OpenH264, manettes VIIPER, clavier SendInput, son WASAPI, verrou de focus), compilé et testé par l'intégration continue sur Windows.
 - Fait en avance (jalon 1) : son du jeu, clavier joué comme une manette, manette tactile.
 - Fait le 01/12/2026 : outils de mesure. Test de latence d'une minute chez l'invité, avec rapport à partager ; part de l'hôte envoyée aux invités (`host-stats`) ; « Pourquoi ça lag ? » ; banc d'essai automatique `tools/bench` (mire animée, hôte du dépôt, invité Chromium, direct ou par le relais).
-- À faire : la mesure elle-même entre deux réseaux ; premier essai sur `kiyoni` avec VIIPER ; banc d'essai moonlight-web pour comparer (il faut un hôte Sunshine).
+- Mesuré le 01/12/2026 sur une machine (README) : 43 à 45 ms en direct, 56 ms par le relais Cloudflare. L'hôte et le réseau local font 8,5 ms ; l'affichage de Chromium en fait 25 à 28. Sous 40 ms, il faudra le rendu WebCodecs (jalon 2, « mode turbo »).
+- À faire : la mesure entre deux réseaux ; premier essai sur `kiyoni` avec VIIPER ; banc d'essai moonlight-web pour comparer (il faut un hôte Sunshine).
 - **Critère de sortie** : < 40 ms sur Internet entre deux réseaux différents, 2 manettes qui jouent en même temps.
 
 ### Fait le 01/12/2026

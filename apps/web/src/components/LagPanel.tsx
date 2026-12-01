@@ -147,6 +147,12 @@ function BenchResult({ report, onAgain }: { report: BenchReport; onAgain(): void
         <Row label={l.testP95} value={ms(report.latency.p95)} />
         <Row label={l.testP99} value={ms(report.latency.p99)} />
         <Row label={l.parts.host} value={ms(report.hostMs)} />
+        {report.captureToArrivalMs !== null && (
+          <Row label={l.testToArrival} value={ms(report.captureToArrivalMs)} />
+        )}
+        {report.arrivalToDisplayMs !== null && (
+          <Row label={l.testToDisplay} value={ms(report.arrivalToDisplayMs)} />
+        )}
         <Row label={l.path} value={l.paths[report.path]} />
         <Row label={l.loss} value={`${(report.lossPermille / 10).toLocaleString()} %`} />
       </dl>
