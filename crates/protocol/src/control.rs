@@ -14,7 +14,9 @@ pub enum GuestControl {
     /// The guest unplugged a controller; its slot is freed.
     PadRemoved { pad: u8 },
     /// How the stream arrives, sent every second: video packets lost over that second, in
-    /// thousandths, and the 95th percentile picture latency when the browser can measure it.
+    /// thousandths, and the 95th percentile latency when the browser can measure it: from
+    /// capture to the frame's arrival where it tells arrivals (Chromium), to the screen
+    /// otherwise.
     Quality {
         loss_permille: u16,
         latency_ms: Option<u32>,

@@ -61,7 +61,9 @@ pub struct SettingsRequest {
     pub game: Option<String>,
     pub max_players: Option<u8>,
     pub public: bool,
-    pub relay_only: bool,
+    /// Guests through the relay only (`true`), or straight to the host when they can
+    /// (`false`); the room's default when `None`.
+    pub relay_only: Option<bool>,
     /// Who comes in without the host saying yes; the room's default when `None`.
     pub admission: Option<Admission>,
     /// The latency limit for players, in ms; none when `None`.
@@ -75,7 +77,7 @@ impl SettingsRequest {
             && self.game.is_none()
             && self.max_players.is_none()
             && !self.public
-            && !self.relay_only
+            && self.relay_only.is_none()
             && self.admission.is_none()
             && self.ping_limit_ms.is_none()
             && self.turn_minutes.is_none()
@@ -91,7 +93,7 @@ impl SettingsRequest {
             } else {
                 current.visibility
             },
-            relay_only: self.relay_only || current.relay_only,
+            relay_only: self.relay_only.unwrap_or(current.relay_only),
             admission: self.admission.unwrap_or(current.admission),
             ping_limit_ms: self.ping_limit_ms.or(current.ping_limit_ms),
             hotseat: match self.turn_minutes {

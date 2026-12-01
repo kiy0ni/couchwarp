@@ -36,6 +36,17 @@ describe('the latency test', () => {
       startedAt: '2026-12-01T20:00:00.000Z',
     })
     expect(report.roundTripMs).toBe(40)
+    expect(report.captureToArrivalMs).toBeNull()
+  })
+
+  it('splits each frame at its arrival when the browser tells it', () => {
+    const recorder = new BenchRecorder()
+    recorder.addFrame(50, 20, 30)
+    recorder.addFrame(60, 22, 38)
+    recorder.addFrame(55, null, null)
+    const report = recorder.report('Chrome')
+    expect(report.captureToArrivalMs).toBe(22)
+    expect(report.arrivalToDisplayMs).toBe(38)
   })
 
   it('passes under 40 ms, and says nothing without frames', () => {

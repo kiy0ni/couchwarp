@@ -81,6 +81,8 @@ export interface StartRequest {
   /** From the game's profile; the room's defaults when null. Ignored before 0.3.0. */
   admission: Admission | null
   relayOnly: boolean
+  /** Straight to the host even with a relay. Ignored by apps of 0.3.0. */
+  direct: boolean
   pingLimitMs: number | null
   /** UDP port for guests, 0 for any. */
   port: number

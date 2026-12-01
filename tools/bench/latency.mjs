@@ -5,8 +5,10 @@
 //   node tools/bench/latency.mjs --site http://localhost:5173 --token <session> [--relay-only]
 //
 // The guest signs in with a session token (cookie `cw_session`), as the site asks for an
-// account. `--runs 3` repeats the test; `--host <path>` picks another host binary. The guest
+// account. `--relay-only` or `--direct` choose the path, the room's default otherwise
+// (the relay, on a server that has one). `--runs 3` repeats the test; `--host <path>` picks another host binary. The guest
 // window shows on screen unless `--headless`: headless Chromium decodes without the GPU.
+// `--fullscreen` opens it over the whole screen.
 
 import { spawn } from 'node:child_process'
 import { parseArgs } from 'node:util'
@@ -17,10 +19,12 @@ const { values: options } = parseArgs({
     site: { type: 'string', default: 'http://localhost:5173' },
     token: { type: 'string' },
     'relay-only': { type: 'boolean', default: false },
+    direct: { type: 'boolean', default: false },
     runs: { type: 'string', default: '1' },
     host: { type: 'string', default: 'target/release/couchwarp-host' },
     'max-height': { type: 'string', default: '720' },
     headless: { type: 'boolean', default: false },
+    fullscreen: { type: 'boolean', default: false },
   },
 })
 if (!options.token) {
@@ -57,7 +61,12 @@ await patternPage.setContent(PATTERN)
 const host = startHost()
 const guest = await chromium.launch({
   headless: options.headless,
-  args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream'],
+  args: [
+    '--autoplay-policy=no-user-gesture-required',
+    '--use-fake-ui-for-media-stream',
+    // The guest's window over the whole screen, as a player in full screen.
+    ...(options.fullscreen ? ['--start-fullscreen'] : []),
+  ],
 })
 const reports = []
 try {
@@ -84,6 +93,7 @@ function startHost() {
     options['max-height'],
   ]
   if (options['relay-only']) args.push('--relay-only')
+  if (options.direct) args.push('--direct')
   const process = spawn(options.host, args, { stdio: ['ignore', 'pipe', 'inherit'] })
   const code = new Promise((resolve, reject) => {
     let output = ''
@@ -101,7 +111,8 @@ async function runTest(code) {
   const site = new URL(options.site)
   const context = await guest.newContext({
     locale: 'en-US',
-    viewport: { width: 1280, height: 720 },
+    // In full screen, the page takes the window's size.
+    viewport: options.fullscreen ? null : { width: 1280, height: 720 },
   })
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: site.origin })
   await context.addCookies([

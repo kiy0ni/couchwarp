@@ -139,6 +139,10 @@ pub struct StartRequest {
     pub admission: Option<Admission>,
     #[serde(default)]
     pub relay_only: bool,
+    /// Guests straight to the host even when the server has a relay. A field of its own:
+    /// `relay_only` stays a plain boolean, as apps of 0.3.0 read it.
+    #[serde(default)]
+    pub direct: bool,
     #[serde(default)]
     pub ping_limit_ms: Option<u32>,
     /// UDP port for guests, 0 for any free one.
@@ -178,7 +182,11 @@ impl StartRequest {
                 max_players: self.max_players.map(|players| players.clamp(1, 8)),
                 public: self.public,
                 // Hiding guests' addresses is the room's default; a game's profile may say.
-                relay_only: self.relay_only,
+                relay_only: match (self.relay_only, self.direct) {
+                    (true, _) => Some(true),
+                    (false, true) => Some(false),
+                    (false, false) => None,
+                },
                 admission: self.admission,
                 turn_minutes: self.turn_minutes.map(|minutes| minutes.clamp(1, 60)),
                 ping_limit_ms: self.ping_limit_ms.map(|limit| limit.clamp(40, 500)),

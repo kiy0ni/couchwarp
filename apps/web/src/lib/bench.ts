@@ -18,6 +18,13 @@ export interface BenchReport {
   latency: { median: number; p95: number; p99: number; max: number } | null
   /** Capture to network on the host, median of its reports. */
   hostMs: number | null
+  /**
+   * Per frame, where the browser says when its last packet arrived (Chromium): from the
+   * capture to that arrival (host, network, relay), and from there to the screen
+   * (waiting, decoding, compositing, display). Medians; null elsewhere.
+   */
+  captureToArrivalMs: number | null
+  arrivalToDisplayMs: number | null
   roundTripMs: number | null
   jitterMs: number | null
   decodeMs: number | null
@@ -39,6 +46,8 @@ export interface BenchReport {
 
 export class BenchRecorder {
   private readonly frames: number[] = []
+  private readonly arrivals: (number | null)[] = []
+  private readonly displays: (number | null)[] = []
   private readonly hosts: number[] = []
   private readonly links: LinkReport[] = []
   private readonly started = Date.now()
@@ -46,8 +55,15 @@ export class BenchRecorder {
 
   constructor(private readonly startedAt = new Date()) {}
 
-  addFrame(latencyMs: number): void {
+  /** One frame's latency, and its two halves when the browser tells its arrival. */
+  addFrame(
+    latencyMs: number,
+    toArrivalMs: number | null = null,
+    toDisplayMs: number | null = null,
+  ): void {
     this.frames.push(latencyMs)
+    this.arrivals.push(toArrivalMs)
+    this.displays.push(toDisplayMs)
   }
 
   addHost(medianMs: number): void {
@@ -84,6 +100,8 @@ export class BenchRecorder {
       frames: this.frames.length,
       latency,
       hostMs: medianOf(this.hosts),
+      captureToArrivalMs: medianOf(this.arrivals),
+      arrivalToDisplayMs: medianOf(this.displays),
       roundTripMs: medianOf(this.links.map((link) => link.roundTripMs)),
       jitterMs: medianOf(this.links.map((link) => link.jitterMs)),
       decodeMs: medianOf(this.links.map((link) => link.decodeMs)),
