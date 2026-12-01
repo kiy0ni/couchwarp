@@ -37,6 +37,7 @@
     "allow-update-available",
     "allow-install-update",
     "allow-app-version",
-    "allow-check-for-update"
+    "allow-check-for-update",
+    "allow-take-crash-reports"
   ]
 }

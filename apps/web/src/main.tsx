@@ -8,13 +8,20 @@ import { App } from './App'
 import { lang } from './i18n'
 import { AccountProvider } from './lib/account'
 import { behaveAsApp, isDesktop } from './lib/desktop'
+import { describe, reportError, sendAppCrashes, watchErrors } from './lib/error-reports'
 
 document.documentElement.lang = lang
-if (isDesktop) behaveAsApp()
+watchErrors()
+if (isDesktop) {
+  behaveAsApp()
+  sendAppCrashes()
+}
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root element')
-createRoot(root).render(
+createRoot(root, {
+  onUncaughtError: (error) => reportError('web', describe(error)),
+}).render(
   <StrictMode>
     <AccountProvider>
       <App />

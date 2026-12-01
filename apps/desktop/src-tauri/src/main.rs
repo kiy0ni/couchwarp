@@ -10,6 +10,7 @@ mod awake;
 mod bubble;
 mod commands;
 mod controllers;
+mod crash;
 mod firewall;
 mod hosting;
 mod motion;
@@ -89,8 +90,10 @@ fn main() {
             commands::install_update,
             commands::app_version,
             commands::check_for_update,
+            crash::take_crash_reports,
         ])
         .setup(move |app| {
+            crash::install(app.handle());
             let handle = app.handle().clone();
             let origin = site_url.origin();
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(site_url))

@@ -18,7 +18,7 @@ import { padName } from '../lib/gamepads'
 import { useKnownGame } from '../lib/games'
 import { byRoom, playedOn, useHistory } from '../lib/history'
 import { navigate } from '../lib/router'
-import { isRoomOpen } from '../lib/session'
+import { isRoomOpen, TooManyCodes } from '../lib/session'
 import { useGamepads } from '../lib/use-gamepads'
 
 const SHOWN_ROOMS = 3
@@ -68,6 +68,10 @@ function JoinCard({ onFound }: { onFound(code: string): void }) {
       if (await isRoomOpen(code)) onFound(code)
       else setStatus({ kind: 'error', message: t.home.notFound })
     } catch (error) {
+      if (error instanceof TooManyCodes) {
+        setStatus({ kind: 'error', message: t.home.tooManyCodes })
+        return
+      }
       console.error(error)
       setStatus({ kind: 'error', message: t.home.serverDown })
     }

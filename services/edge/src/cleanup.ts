@@ -29,5 +29,6 @@ export async function cleanUp(db: D1Database, now: number): Promise<void> {
     db.prepare('DELETE FROM login_failures WHERE at < ?').bind(now - DAY_MS),
     db.prepare('DELETE FROM rate_events WHERE at < ?').bind(now - DAY_MS),
     db.prepare('DELETE FROM email_tokens WHERE expires_at < ?').bind(now),
+    db.prepare('DELETE FROM error_reports WHERE last_at < ?').bind(now - 30 * DAY_MS),
   ])
 }

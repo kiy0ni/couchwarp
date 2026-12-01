@@ -21,19 +21,35 @@ interface Report {
   decidedAt: number | null
 }
 
+interface ErrorGroup {
+  id: number
+  source: 'web' | 'app' | 'host'
+  message: string
+  stack: string
+  page: string
+  version: string
+  platform: string
+  count: number
+  first_at: number
+  last_at: number
+}
+
+type View = 'open' | 'decided' | 'errors'
+
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const DEFAULT_SUSPENSION_DAYS = 7
 
 /** Reports to handle, oldest first, and the ones already handled. */
 export function Admin() {
   const { account } = useAccount()
-  const [state, setState] = useState<'open' | 'decided'>('open')
+  const [view, setView] = useState<View>('open')
   const [reports, setReports] = useState<Report[] | null>(null)
 
   const load = useCallback(async () => {
-    const response = await fetch(`/api/admin/reports?state=${state}`)
+    if (view === 'errors') return
+    const response = await fetch(`/api/admin/reports?state=${view}`)
     if (response.ok) setReports(((await response.json()) as { reports: Report[] }).reports)
-  }, [state])
+  }, [view])
 
   useEffect(() => {
     if (account?.isAdmin) load().catch(console.error)
@@ -54,23 +70,28 @@ export function Admin() {
       <Page
         title={t.admin.title}
         actions={
-          <Choice<'open' | 'decided'>
+          <Choice<View>
             label={t.admin.show}
-            value={state}
+            value={view}
             options={[
               ['open', t.admin.open],
               ['decided', t.admin.decided],
+              ['errors', t.admin.errors.tab],
             ]}
-            onChange={setState}
+            onChange={setView}
           />
         }
       >
-        <div className="stack stack--loose">
-          {reports?.length === 0 && <p className="muted">{t.admin.none}</p>}
-          {reports?.map((report) => (
-            <ReportCard key={report.id} report={report} onDecided={load} />
-          ))}
-        </div>
+        {view === 'errors' ? (
+          <ErrorList />
+        ) : (
+          <div className="stack stack--loose">
+            {reports?.length === 0 && <p className="muted">{t.admin.none}</p>}
+            {reports?.map((report) => (
+              <ReportCard key={report.id} report={report} onDecided={load} />
+            ))}
+          </div>
+        )}
       </Page>
     </Shell>
   )
@@ -171,5 +192,58 @@ function ReportCard({ report, onDecided }: { report: Report; onDecided(): void }
         </div>
       )}
     </article>
+  )
+}
+
+/** Errors the site and the apps ran into, latest first; one card per distinct error. */
+function ErrorList() {
+  const [errors, setErrors] = useState<ErrorGroup[] | null>(null)
+
+  const load = useCallback(async () => {
+    const response = await fetch('/api/admin/errors')
+    if (response.ok) setErrors(((await response.json()) as { errors: ErrorGroup[] }).errors)
+  }, [])
+
+  useEffect(() => {
+    load().catch(console.error)
+  }, [load])
+
+  async function fixed(id: number) {
+    const response = await accountRequest(`/api/admin/errors/${id}`, 'DELETE')
+    if (response.ok) await load()
+  }
+
+  const e = t.admin.errors
+  return (
+    <div className="stack stack--loose">
+      {errors?.length === 0 && <p className="muted">{e.none}</p>}
+      {errors?.map((error) => (
+        <article key={error.id} className="console__block report">
+          <h2 className="section-title">{error.message}</h2>
+          <p className="members__role">
+            {e.sources[error.source]} · {e.version(error.version)} · {e.count(error.count)}
+          </p>
+          <p className="members__role">
+            {e.last(when.format(error.last_at))} · {error.page}
+          </p>
+          <p className="members__role">{error.platform}</p>
+          {error.stack && (
+            <details>
+              <summary className="link-button">{e.stack}</summary>
+              <pre className="report__details report__stack">{error.stack}</pre>
+            </details>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => fixed(error.id)}
+            >
+              {e.fixed}
+            </button>
+          </div>
+        </article>
+      ))}
+    </div>
   )
 }

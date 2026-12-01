@@ -29,6 +29,7 @@ fn main() {
         "install_update",
         "app_version",
         "check_for_update",
+        "take_crash_reports",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

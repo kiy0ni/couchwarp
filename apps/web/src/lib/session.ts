@@ -247,9 +247,13 @@ export interface RoomPreview {
   addressesHidden: boolean
 }
 
+/** This network tried too many codes that lead nowhere; the server waits 10 minutes. */
+export class TooManyCodes extends Error {}
+
 /** The room behind `code`, or null when no host has it open. */
 export async function lookUpRoom(code: string): Promise<RoomPreview | null> {
   const response = await fetch(`/api/rooms/${encodeURIComponent(code)}`)
+  if (response.status === 429) throw new TooManyCodes('Too many codes tried')
   if (!response.ok) throw new Error(`Room check failed with HTTP ${response.status}`)
   const info = (await response.json()) as { open: boolean; room?: RoomPreview }
   return info.open && info.room ? info.room : null
