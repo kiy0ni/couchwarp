@@ -42,7 +42,7 @@ Mesuré le 01/12/2026 sur un MacBook Air M3, hôte et invité sur la même machi
 | Chemin            | Médiane    | 95 %       | Capture → arrivée    | Arrivée → écran |
 | ----------------- | ---------- | ---------- | -------------------- | --------------- |
 | Direct            | 43 à 45 ms | 63 à 77 ms | 8,5 ms               | 34 à 37 ms      |
-| Relais Cloudflare | 56 ms      | 68 à 77 ms | (aller-retour 21 ms) | non mesuré      |
+| Relais Cloudflare | 56 à 57 ms | 68 à 77 ms | 20,9 ms (aller-retour 23 ms) | 32,5 ms         |
 
 L'hôte prend 7 ms, l'attente avant décodage 7,5 ms et le décodage 1,5 ms ; le reste de « arrivée → écran », 25 à 28 ms, est le circuit d'affichage de Chromium (deux images à 60 Hz), que le plein écran ne change pas. Le passer demandera de dessiner les images soi-même (WebCodecs). L'objectif des 40 ms entre deux réseaux n'est donc pas tenu dans un navigateur Chromium à 60 Hz.
 
