@@ -33,6 +33,7 @@
     "allow-set-bubble-open",
     "allow-set-bubble-notice",
     "allow-relaunch-game",
+    "allow-set-halted",
     "allow-show-main-window",
     "allow-update-available",
     "allow-install-update",

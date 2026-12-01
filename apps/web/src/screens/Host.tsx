@@ -6,6 +6,7 @@ import { ControllerSupport } from '../components/ControllerSupport'
 import { FirewallNotice, letGuestsThrough } from '../components/FirewallNotice'
 import { GameClosedNotice } from '../components/GameClosedNotice'
 import { GameCover } from '../components/GameCover'
+import { HaltButton, HaltedNotice } from '../components/HaltButton'
 import { Icon } from '../components/Icon'
 import { Link } from '../components/Link'
 import { Page, Section } from '../components/Page'
@@ -207,6 +208,7 @@ function Setup({ lastError }: { lastError: string | null }) {
         focusLock: prefs.hostFocusLock,
         systemPointer: prefs.hostSystemPointer,
         bubble: prefs.hostBubble,
+        autoRelaunch: prefs.hostAutoRelaunch,
         port: prefs.hostPort,
         stun: prefs.hostStun,
       })
@@ -436,14 +438,17 @@ function Live({ state }: { state: Extract<HostingState, { state: 'live' }> }) {
       title={t.host.liveTitle}
       lead={t.host.sharing(state.window.app, state.window.title)}
       actions={
-        <ConfirmButton
-          className="button button--danger"
-          question={t.console.closeConfirm}
-          confirmLabel={t.host.stop}
-          onConfirm={() => desktop.stopHosting().catch(console.error)}
-        >
-          {t.host.stop}
-        </ConfirmButton>
+        <>
+          {state.halted !== undefined && <HaltButton halted={state.halted} />}
+          <ConfirmButton
+            className="button button--danger"
+            question={t.console.closeConfirm}
+            confirmLabel={t.host.stop}
+            onConfirm={() => desktop.stopHosting().catch(console.error)}
+          >
+            {t.host.stop}
+          </ConfirmButton>
+        </>
       }
     >
       <div className="live">
@@ -478,7 +483,13 @@ function Live({ state }: { state: Extract<HostingState, { state: 'live' }> }) {
           </>
         ))}
       <FirewallNotice />
-      {state.gameClosed && <GameClosedNotice canRelaunch={state.canRelaunch === true} />}
+      {state.halted && <HaltedNotice />}
+      {state.gameClosed && (
+        <GameClosedNotice
+          canRelaunch={state.canRelaunch === true}
+          relaunching={state.relaunching === true}
+        />
+      )}
       {state.inputPaused && !state.gameClosed && (
         <p className="notice" data-tone="warning" role="status">
           {t.host.inputPaused}

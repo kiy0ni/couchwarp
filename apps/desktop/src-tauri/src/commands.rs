@@ -65,6 +65,12 @@ pub fn stop_hosting(hosting: State<'_, Hosting>) {
 }
 
 /// Starts the shared game again after it closed; hosting picks up its new window.
+/// Pauses (`true`) or resumes the running game: no picture, no input meanwhile.
+#[tauri::command]
+pub fn set_halted(hosting: State<'_, Hosting>, halted: bool) {
+    hosting.set_halted(halted);
+}
+
 #[tauri::command]
 pub async fn relaunch_game(app: AppHandle) -> Result<(), String> {
     use tauri::Manager;

@@ -6,7 +6,14 @@ import { desktop } from '../lib/desktop'
  * The game closed while hosting: the room waits, and one press starts the game again when
  * the app knows its program. Sharing picks up the new window on its own either way.
  */
-export function GameClosedNotice({ canRelaunch }: { canRelaunch: boolean }) {
+export function GameClosedNotice({
+  canRelaunch,
+  relaunching,
+}: {
+  canRelaunch: boolean
+  /** The app starts the game again by itself: no button needed. */
+  relaunching: boolean
+}) {
   const [step, setStep] = useState<'idle' | 'starting' | 'failed'>('idle')
   async function relaunch() {
     setStep('starting')
@@ -17,6 +24,13 @@ export function GameClosedNotice({ canRelaunch }: { canRelaunch: boolean }) {
       console.error(error)
       setStep('failed')
     }
+  }
+  if (relaunching) {
+    return (
+      <p className="notice" data-tone="warning" role="status">
+        {t.host.autoRelaunching}
+      </p>
+    )
   }
   return (
     <div className="notice" data-tone="warning" role="status">

@@ -69,6 +69,8 @@ pub struct InputRouter {
     keyboards: HashMap<GuestId, (u16, Vec<u8>)>,
     mice: HashMap<GuestId, (u16, MouseButtons)>,
     game_focused: bool,
+    /// The host paused everything: nothing reaches the game.
+    halted: bool,
     held_keys: Vec<u8>,
     held_buttons: MouseButtons,
 }
@@ -83,6 +85,7 @@ impl InputRouter {
             keyboards: HashMap::new(),
             mice: HashMap::new(),
             game_focused,
+            halted: false,
             held_keys: Vec::new(),
             held_buttons: MouseButtons::default(),
         }
@@ -90,6 +93,9 @@ impl InputRouter {
 
     pub fn apply(&mut self, guest: GuestId, packet: InputPacket) -> Vec<Action> {
         let mut actions = Vec::new();
+        if self.halted {
+            return actions;
+        }
         let allowed = self.permissions.get(&guest).copied().unwrap_or_default();
         match packet {
             InputPacket::Gamepad(_) | InputPacket::Motion(_) if !allowed.pads => {}
@@ -207,6 +213,34 @@ impl InputRouter {
         actions
     }
 
+    /// The host's panic: every key, button and controller is let go at once, and nothing
+    /// guests send reaches the game until it is lifted. Seats stay where they are.
+    pub fn set_halted(&mut self, halted: bool) -> Vec<Action> {
+        let mut actions = Vec::new();
+        if halted == self.halted {
+            return actions;
+        }
+        self.halted = halted;
+        if halted {
+            for (index, owner) in self.slots.iter().enumerate() {
+                if let Some((_, pad)) = owner {
+                    actions.push(Action::SetPad {
+                        slot: index as u8 + 1,
+                        state: GamepadState {
+                            pad: *pad,
+                            ..GamepadState::default()
+                        },
+                    });
+                }
+            }
+            self.keyboards.clear();
+            self.mice.clear();
+        }
+        self.update_keys(&mut actions);
+        self.update_buttons(&mut actions);
+        actions
+    }
+
     pub fn keyboard_paused(&self) -> bool {
         !self.game_focused
     }
@@ -241,7 +275,7 @@ impl InputRouter {
 
     /// A button stays down while any guest holds it, and never while the game is behind.
     fn update_buttons(&mut self, actions: &mut Vec<Action>) {
-        let wanted = if self.game_focused {
+        let wanted = if self.game_focused && !self.halted {
             MouseButtons(self.mice.values().fold(0, |bits, (_, held)| bits | held.0))
         } else {
             MouseButtons::default()
@@ -254,7 +288,7 @@ impl InputRouter {
 
     /// Several guests can hold the same key; it stays down until the last one lets go.
     fn update_keys(&mut self, actions: &mut Vec<Action>) {
-        let wanted: Vec<u8> = if self.game_focused {
+        let wanted: Vec<u8> = if self.game_focused && !self.halted {
             let union: BTreeSet<u8> = self
                 .keyboards
                 .values()
@@ -365,6 +399,41 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_halt_lets_go_of_everything_and_lets_nothing_through() {
+        let mut router = router(true);
+        router.apply(1, pad(0, 1, Buttons::A));
+        router.apply(2, keys(1, &[KEY_W]));
+        router.apply(2, mouse(1, 1, 0));
+        let actions = router.set_halted(true);
+        assert!(actions.contains(&Action::SetPad {
+            slot: 1,
+            state: GamepadState {
+                pad: 0,
+                ..GamepadState::default()
+            }
+        }));
+        assert!(actions.contains(&Action::SetKeys(vec![])));
+        assert!(actions.contains(&Action::SetMouseButtons(MouseButtons::default())));
+        assert!(router.apply(1, pad(0, 2, Buttons::B)).is_empty());
+        assert!(router.apply(2, keys(2, &[KEY_A])).is_empty());
+
+        assert!(router.set_halted(false).is_empty());
+        // The seat stayed: the same controller plays on without a new announcement.
+        assert_eq!(
+            router.apply(1, pad(0, 3, Buttons::B)),
+            [Action::SetPad {
+                slot: 1,
+                state: GamepadState {
+                    pad: 0,
+                    seq: 3,
+                    buttons: Buttons::B,
+                    ..GamepadState::default()
+                }
+            }]
+        );
     }
 
     #[test]

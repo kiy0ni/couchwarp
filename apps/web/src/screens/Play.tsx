@@ -213,7 +213,11 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
           {t.play.waiting}
         </p>
       )}
-      {stream.gameClosed ? (
+      {stream.halted ? (
+        <p className="play__notice play__notice--paused" role="status">
+          {t.play.halted}
+        </p>
+      ) : stream.gameClosed ? (
         <p className="play__notice play__notice--paused" role="status">
           {t.play.gameClosed}
         </p>
@@ -279,7 +283,9 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
 
       <GameBubble
         unread={notices.unread}
-        attention={!stream.hasPicture || stream.paused || stream.gameClosed || !playing}
+        attention={
+          !stream.hasPicture || stream.paused || stream.gameClosed || stream.halted || !playing
+        }
         onOpen={openMenu}
         onMoved={() => surface.current?.focus()}
       >

@@ -51,6 +51,8 @@ export interface Preferences {
   hostSystemPointer: boolean
   /** Host app: a small window over the game to manage it. */
   hostBubble: boolean
+  /** Host app: the game starts again on its own if it closes. */
+  hostAutoRelaunch: boolean
   /** Host app: UDP port for guests, 0 for any free one. */
   hostPort: number
   /** Host app: STUN server that tells this computer its public address. */
@@ -80,6 +82,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hostFocusLock: true,
   hostSystemPointer: false,
   hostBubble: true,
+  hostAutoRelaunch: true,
   hostPort: 0,
   hostStun: 'stun.cloudflare.com:3478',
 }

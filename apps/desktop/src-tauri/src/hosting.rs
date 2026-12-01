@@ -8,6 +8,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use couchwarp_host::SettingsRequest;
+use couchwarp_host::game::{RELAUNCH_DELAY, Relaunches};
 use couchwarp_host::platform::capture::{GameWindow, list_windows};
 use couchwarp_host::session::{self, Event, Options};
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,10 @@ pub enum HostingState {
         game_closed: bool,
         /// The game's program is known, so the app can start it again.
         can_relaunch: bool,
+        /// The app is starting the game again on its own.
+        relaunching: bool,
+        /// The host paused the game: no picture, no input.
+        halted: bool,
     },
 }
 
@@ -121,6 +126,9 @@ pub struct StartRequest {
     pub system_pointer: bool,
     /// The small window over the game, while it runs.
     pub bubble: bool,
+    /// Start the game again on its own when it closes. Pages before 0.3.0 do not say.
+    #[serde(default)]
+    pub auto_relaunch: bool,
     /// UDP port for guests, 0 for any free one.
     pub port: u16,
     pub stun: String,
@@ -160,6 +168,8 @@ impl StartRequest {
 
 struct Session {
     stop: Option<oneshot::Sender<()>>,
+    /// Pauses (`true`) or resumes the game: the panic shortcut and button.
+    halts: mpsc::UnboundedSender<bool>,
     thread: JoinHandle<()>,
 }
 
@@ -206,8 +216,10 @@ impl Hosting {
         });
 
         let (stop_tx, stop) = oneshot::channel();
+        let (halts_tx, halts) = mpsc::unbounded_channel();
         let options = request.options(&server);
         let keep_awake = request.keep_awake;
+        let auto_relaunch = request.auto_relaunch;
         let program = self.program.clone();
         let thread = std::thread::Builder::new()
             .name("host".to_owned())
@@ -219,17 +231,13 @@ impl Hosting {
                 let outcome = match find_window(&info.id) {
                     Ok(Some(window)) => {
                         let found = couchwarp_host::game::executable(window.pid);
-                        let can_relaunch = found.is_some();
-                        *program.lock().expect("never poisoned") = found;
-                        run(
-                            &window,
-                            info,
-                            options,
-                            &server,
-                            stop,
-                            &publish,
-                            can_relaunch,
-                        )
+                        program.lock().expect("never poisoned").clone_from(&found);
+                        let channels = Channels { stop, halts };
+                        let game = GameProgram {
+                            program: found,
+                            auto_relaunch,
+                        };
+                        run(&window, info, options, &server, channels, &publish, game)
                     }
                     Ok(None) => Err(anyhow::anyhow!("the window closed before the game started")),
                     Err(error) => Err(error),
@@ -241,9 +249,24 @@ impl Hosting {
             .map_err(|error| error.to_string())?;
         *session = Some(Session {
             stop: Some(stop_tx),
+            halts: halts_tx,
             thread,
         });
         Ok(())
+    }
+
+    /// Pauses or resumes the running game. Nothing happens when no game runs.
+    pub fn set_halted(&self, halted: bool) {
+        if let Some(session) = self.session.lock().expect("never poisoned").as_ref() {
+            let _ = session.halts.send(halted);
+        }
+    }
+
+    /// The panic shortcut: pauses a running game, or resumes a paused one.
+    pub fn toggle_halt(&self) {
+        if let HostingState::Live { halted, .. } = self.state() {
+            self.set_halted(!halted);
+        }
     }
 
     /// Closes the room for everyone. The state turns idle once the room server heard it.
@@ -318,28 +341,54 @@ impl Publisher {
     }
 }
 
+/// What the session listens to besides the game: the end of hosting and the panic button.
+struct Channels {
+    stop: oneshot::Receiver<()>,
+    halts: mpsc::UnboundedReceiver<bool>,
+}
+
+/// The shared game's program, and whether to start it again on its own when it closes.
+struct GameProgram {
+    program: Option<PathBuf>,
+    auto_relaunch: bool,
+}
+
 fn run(
     window: &GameWindow,
     info: WindowInfo,
     options: Options,
     server: &str,
-    stop: oneshot::Receiver<()>,
+    channels: Channels,
     publish: &Publisher,
-    can_relaunch: bool,
+    game: GameProgram,
 ) -> anyhow::Result<()> {
     let token = session::saved_token(server);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
+    let Channels { stop, halts } = channels;
     runtime.block_on(async {
         let (events_tx, mut events) = mpsc::unbounded_channel();
-        let session = session::run(window, options, token, events_tx, async {
+        let session = session::run(window, options, token, events_tx, halts, async {
             let _ = stop.await;
         });
         let follow = async {
             let mut no_input_permission = false;
             let mut public_needs_account = false;
-            while let Some(event) = events.recv().await {
+            let mut relaunches = Relaunches::default();
+            let mut relaunch_at: Option<tokio::time::Instant> = None;
+            loop {
+                let event = tokio::select! {
+                    event = events.recv() => match event {
+                        Some(event) => event,
+                        None => break,
+                    },
+                    () = until(relaunch_at) => {
+                        relaunch_at = None;
+                        relaunch(game.program.as_deref());
+                        continue;
+                    }
+                };
                 match event {
                     Event::Opened { code, console_key } => publish.set(HostingState::Live {
                         window: info.clone(),
@@ -350,7 +399,9 @@ fn run(
                         input_paused: false,
                         public_needs_account,
                         game_closed: false,
-                        can_relaunch,
+                        can_relaunch: game.program.is_some(),
+                        relaunching: false,
+                        halted: false,
                     }),
                     Event::Stats(stats) => publish.update(|state| {
                         if let HostingState::Live { stats: shown, .. } = state {
@@ -383,14 +434,29 @@ fn run(
                             *shown = paused;
                         }
                     }),
-                    Event::GameClosed { closed } => publish.update(|state| {
-                        if let HostingState::Live {
-                            game_closed: shown, ..
-                        } = state
-                        {
-                            *shown = closed;
+                    Event::Halted { halted } => publish.update(|state| {
+                        if let HostingState::Live { halted: shown, .. } = state {
+                            *shown = halted;
                         }
                     }),
+                    Event::GameClosed { closed } => {
+                        let again = closed
+                            && game.auto_relaunch
+                            && game.program.is_some()
+                            && relaunches.allow(Instant::now());
+                        relaunch_at = again.then(|| tokio::time::Instant::now() + RELAUNCH_DELAY);
+                        publish.update(|state| {
+                            if let HostingState::Live {
+                                game_closed,
+                                relaunching,
+                                ..
+                            } = state
+                            {
+                                *game_closed = closed;
+                                *relaunching = again;
+                            }
+                        });
+                    }
                     Event::PublicNeedsAccount => public_needs_account = true,
                 }
             }
@@ -399,4 +465,23 @@ fn run(
         let (outcome, ()) = tokio::join!(session, follow);
         outcome
     })
+}
+
+/// Waits until `at`, or forever when nothing is planned.
+async fn until(at: Option<tokio::time::Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Starts the game again; the session picks up its new window on its own.
+fn relaunch(program: Option<&std::path::Path>) {
+    let Some(program) = program else {
+        return;
+    };
+    tracing::info!(program = %program.display(), "starting the game again");
+    if let Err(error) = couchwarp_host::game::launch(program) {
+        warn!(%error, "the game did not start again");
+    }
 }

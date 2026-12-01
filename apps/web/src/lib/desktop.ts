@@ -49,6 +49,10 @@ export type HostingState =
       gameClosed?: boolean
       /** The app knows the game's program and can start it again. */
       canRelaunch?: boolean
+      /** The app starts the game again on its own. Apps before 0.3.0 never do. */
+      relaunching?: boolean
+      /** The host paused the game: no picture, no input. Apps before 0.3.0 cannot. */
+      halted?: boolean
     }
 
 export interface StartRequest {
@@ -69,6 +73,8 @@ export interface StartRequest {
   systemPointer: boolean
   /** The small window over the game to manage it. */
   bubble: boolean
+  /** The game starts again on its own if it closes. Ignored by apps before 0.3.0. */
+  autoRelaunch: boolean
   /** UDP port for guests, 0 for any. */
   port: number
   stun: string
@@ -117,6 +123,8 @@ export const desktop = {
   stopHosting: () => invoke<void>('stop_hosting'),
   /** Starts the shared game again after it closed; hosting picks up its new window. */
   relaunchGame: () => invoke<void>('relaunch_game'),
+  /** Pauses (`true`) or resumes the game: the panic button. */
+  setHalted: (halted: boolean) => invoke<void>('set_halted', { halted }),
   onHosting: (handler: (state: HostingState) => void) =>
     listen<HostingState>('hosting', (event) => handler(event.payload)),
   /** The session this computer keeps, if the app signed in before. */

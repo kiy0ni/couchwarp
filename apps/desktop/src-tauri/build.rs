@@ -24,6 +24,7 @@ fn main() {
         "set_bubble_open",
         "set_bubble_notice",
         "relaunch_game",
+        "set_halted",
         "show_main_window",
         "update_available",
         "install_update",
