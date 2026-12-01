@@ -246,7 +246,22 @@ export function Play({ code, name, onEnd, onLeave }: Props) {
           {pointerLocked ? t.room.mouseLockedHint : t.room.mouseHint}
         </p>
       )}
-      {prefs.connectionWarnings && slow && stream.hasPicture && (
+      {stream.pingWarning !== null && (
+        <p className="play__notice play__notice--warning" role="alert">
+          {t.play.pingWarning(room?.settings.pingLimitMs ?? 0, stream.pingWarning)}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              openMenu()
+              document.getElementById('why-lag')?.scrollIntoView({ block: 'start' })
+            }}
+          >
+            {t.lag.open}
+          </button>
+        </p>
+      )}
+      {prefs.connectionWarnings && slow && stream.hasPicture && stream.pingWarning === null && (
         <p className="play__notice play__notice--warning" role="status">
           {t.play.slowConnection}{' '}
           <button

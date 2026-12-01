@@ -24,6 +24,7 @@ use crate::audio::AudioPacket;
 use crate::bitrate::{BitrateController, QualityReport};
 use crate::input::{Action, InputRouter, Permissions};
 use crate::peer::{Peer, PeerEvent};
+use crate::ping::{PingGuard, Verdict};
 use crate::platform::{InputSink, frontmost_pid};
 use crate::session::{Event, Stats};
 use crate::signaling::{Room, RoomEvent};
@@ -62,6 +63,8 @@ pub struct SettingsRequest {
     pub relay_only: bool,
     /// Who comes in without the host saying yes; the room's default when `None`.
     pub admission: Option<Admission>,
+    /// The latency limit for players, in ms; none when `None`.
+    pub ping_limit_ms: Option<u32>,
     pub turn_minutes: Option<u32>,
 }
 
@@ -73,6 +76,7 @@ impl SettingsRequest {
             && !self.public
             && !self.relay_only
             && self.admission.is_none()
+            && self.ping_limit_ms.is_none()
             && self.turn_minutes.is_none()
     }
 
@@ -88,6 +92,7 @@ impl SettingsRequest {
             },
             relay_only: self.relay_only || current.relay_only,
             admission: self.admission.unwrap_or(current.admission),
+            ping_limit_ms: self.ping_limit_ms.or(current.ping_limit_ms),
             hotseat: match self.turn_minutes {
                 Some(minutes) => Hotseat {
                     mode: HotseatMode::Timer,
@@ -150,6 +155,8 @@ pub struct Host {
     bitrate: BitrateController,
     signal_out: mpsc::UnboundedSender<HostToEdge>,
     delays: FrameDelays,
+    /// Players whose latency stays above the room's limit.
+    ping: PingGuard,
     /// The latest room state; `None` until the room server sends the first one.
     room_state: Option<RoomState>,
     /// Applied once, over the first room state.
@@ -198,6 +205,7 @@ impl Host {
             encoder,
             signal_out,
             delays: FrameDelays::default(),
+            ping: PingGuard::default(),
             room_state: None,
             settings_request: (!settings_request.is_empty()).then_some(settings_request),
             thumbnails,
@@ -340,12 +348,54 @@ impl Host {
                 };
                 let changed = self.bitrate.report(guest, report, Instant::now());
                 self.apply_bitrate(changed);
+                if let Some(latency) = latency_ms {
+                    self.check_ping(guest, latency);
+                }
             }
             PeerEvent::Control(GuestControl::PadRemoved { pad }) => {
                 let actions = self.router.remove_pad(guest, pad);
                 self.carry_out(actions);
             }
             PeerEvent::KeyframeWanted => self.encoder.want_keyframe(),
+        }
+    }
+
+    /// Holds a player to the room's latency limit (`ping.rs`): a warning first, then they
+    /// watch instead of playing. Spectators and rooms without a limit are left alone.
+    fn check_ping(&mut self, guest: GuestId, latency_ms: u32) {
+        let Some(state) = &self.room_state else {
+            return;
+        };
+        let playing = state
+            .member(guest)
+            .is_some_and(|member| member.role != GuestRole::Spectator);
+        let Some(limit) = state.settings.ping_limit_ms.filter(|_| playing) else {
+            self.ping.forget(guest);
+            return;
+        };
+        let warning = match self.ping.report(guest, latency_ms, limit, Instant::now()) {
+            Verdict::Fine => return,
+            Verdict::Warn { seconds_left } => Some(seconds_left),
+            Verdict::Cleared => None,
+            Verdict::Remove => {
+                info!(
+                    guest,
+                    latency_ms, limit, "too much latency for too long: the guest now watches"
+                );
+                let watch = HostToEdge::SetRole {
+                    guest_id: guest,
+                    role: GuestRole::Spectator,
+                };
+                if self.signal_out.send(watch).is_err() {
+                    warn!(guest, "the room server is gone: the guest keeps playing");
+                }
+                None
+            }
+        };
+        if let Some(peer) = self.peer(guest) {
+            peer.send_control(&HostControl::PingWarning {
+                seconds_left: warning,
+            });
         }
     }
 
@@ -406,6 +456,7 @@ impl Host {
                 info!(guest = guest_id, "guest left the room");
                 self.names.remove(&guest_id);
                 self.peers.retain(|peer| peer.guest_id != guest_id);
+                self.ping.forget(guest_id);
                 let actions = self.router.forget_guest(guest_id);
                 self.carry_out(actions);
                 let changed = self.bitrate.remove(guest_id);
@@ -702,6 +753,7 @@ mod tests {
                 minutes: 5,
             },
             admission: Admission::Ask,
+            ping_limit_ms: None,
         }
     }
 

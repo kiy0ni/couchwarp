@@ -45,7 +45,8 @@
             "mode": "off",
             "minutes": 5
           },
-          "admission": "ask"
+          "admission": "ask",
+          "pingLimitMs": null
         },
         "hostName": "Kiyo",
         "members": [
@@ -129,7 +130,8 @@
           "mode": "off",
           "minutes": 5
         },
-        "admission": "friends"
+        "admission": "friends",
+        "pingLimitMs": 120
       }
     },
     {
@@ -232,7 +234,8 @@
             "mode": "off",
             "minutes": 5
           },
-          "admission": "ask"
+          "admission": "ask",
+          "pingLimitMs": null
         },
         "hostName": "Kiyo",
         "members": [

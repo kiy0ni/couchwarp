@@ -716,6 +716,11 @@ const fr: Strings = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code de la partie ${code}`,
     qrHelp: 'À scanner avec l’appareil photo d’un téléphone pour rejoindre.',
+    pingLimitLabel: 'Limite de latence des joueurs',
+    pingLimitNone: 'Aucune',
+    pingLimitMs: (limit: number) => `${limit}\u00a0ms`,
+    pingLimitHelp:
+      'Un joueur qui reste au-dessus est prévenu, puis passe spectateur au bout de 10 secondes. Il reste dans la partie et peut lever la main.',
     announce: 'Annoncer sur Discord',
     announcing: 'Envoi…',
     announced: {
@@ -978,6 +983,8 @@ const fr: Strings = {
     gameClosed:
       'Le jeu s’est fermé chez l’hôte. Reste là : la partie reprend dès qu’il le relance.',
     halted: 'L’hôte a mis la partie en pause. Elle reprend dès qu’il le décide.',
+    pingWarning: (limit: number, seconds: number) =>
+      `Ta latence dépasse la limite de l’hôte (${limit}\u00a0ms). Sans amélioration, tu passes spectateur dans ${seconds}\u00a0s.`,
     menu: 'Menu',
     closeMenu: 'Fermer le menu',
     fullscreen: 'Plein écran',
@@ -1736,6 +1743,11 @@ const en = {
     qr: 'QR code',
     qrLabel: (code: string) => `QR code of game ${code}`,
     qrHelp: 'Scan it with a phone’s camera to join.',
+    pingLimitLabel: 'Players’ latency limit',
+    pingLimitNone: 'None',
+    pingLimitMs: (limit: number) => `${limit}\u00a0ms`,
+    pingLimitHelp:
+      'A player who stays above it is warned, then watches after 10 seconds. They stay in the game and can raise their hand.',
     announce: 'Announce on Discord',
     announcing: 'Sending…',
     announced: {
@@ -1990,6 +2002,8 @@ const en = {
     gameClosed:
       'The game closed on the host’s computer. Stay here: the game goes on as soon as they start it again.',
     halted: 'The host paused the game. It goes on as soon as they decide.',
+    pingWarning: (limit: number, seconds: number) =>
+      `Your latency is over the host’s limit (${limit}\u00a0ms). Unless it improves, you watch in ${seconds}\u00a0s.`,
     menu: 'Menu',
     closeMenu: 'Close menu',
     fullscreen: 'Full screen',

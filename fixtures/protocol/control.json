@@ -1,20 +1,78 @@
 {
   "guestToHost": [
-    { "type": "ping", "t0": 1763540000000.25 },
-    { "type": "pad-removed", "pad": 1 },
-    { "type": "pad-removed", "pad": 5 },
-    { "type": "quality", "lossPermille": 12, "latencyMs": 41 },
-    { "type": "quality", "lossPermille": 0, "latencyMs": null }
+    {
+      "type": "ping",
+      "t0": 1763540000000.25
+    },
+    {
+      "type": "pad-removed",
+      "pad": 1
+    },
+    {
+      "type": "pad-removed",
+      "pad": 5
+    },
+    {
+      "type": "quality",
+      "lossPermille": 12,
+      "latencyMs": 41
+    },
+    {
+      "type": "quality",
+      "lossPermille": 0,
+      "latencyMs": null
+    }
   ],
   "hostToGuest": [
-    { "type": "host-info", "virtualPads": false },
-    { "type": "pong", "t0": 1763540000000.25, "t1": 1763540000012 },
-    { "type": "stream-clock", "epochMs": 1763539990000 },
-    { "type": "slot", "pad": 0, "slot": 2 },
-    { "type": "slot", "pad": 4, "slot": 3 },
-    { "type": "input-paused", "paused": true },
-    { "type": "game-closed", "closed": true },
-    { "type": "halted", "halted": true },
-    { "type": "host-stats", "medianMs": 8.5, "p95Ms": 12.25, "fps": 59.5, "bitrateKbps": 12000 }
+    {
+      "type": "host-info",
+      "virtualPads": false
+    },
+    {
+      "type": "pong",
+      "t0": 1763540000000.25,
+      "t1": 1763540000012
+    },
+    {
+      "type": "stream-clock",
+      "epochMs": 1763539990000
+    },
+    {
+      "type": "slot",
+      "pad": 0,
+      "slot": 2
+    },
+    {
+      "type": "slot",
+      "pad": 4,
+      "slot": 3
+    },
+    {
+      "type": "input-paused",
+      "paused": true
+    },
+    {
+      "type": "game-closed",
+      "closed": true
+    },
+    {
+      "type": "halted",
+      "halted": true
+    },
+    {
+      "type": "ping-warning",
+      "secondsLeft": 10
+    },
+    {
+      "type": "ping-warning",
+      "secondsLeft": null
+    },
+    {
+      "type": "host-stats",
+      "medianMs": 8.5,
+      "p95Ms": 12.25,
+      "fps": 59.5,
+      "bitrateKbps": 12000
+    }
   ]
 }

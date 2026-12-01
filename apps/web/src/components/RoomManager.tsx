@@ -5,6 +5,7 @@ import {
   type HotseatMode,
   MAX_PLAYERS,
   MAX_TITLE_LENGTH,
+  PING_LIMITS,
   type RoomSettings,
   type RoomState,
   type Visibility,
@@ -340,6 +341,31 @@ function SettingsForm({ room, onSave }: SettingsProps) {
         ]}
         onChange={(admission) => change({ admission })}
       />
+
+      <div className="field">
+        <label className="field__label" htmlFor="ping-limit">
+          {t.console.pingLimitLabel}
+        </label>
+        <select
+          id="ping-limit"
+          className="input"
+          value={draft.pingLimitMs ?? ''}
+          onChange={(event) =>
+            change({ pingLimitMs: event.target.value ? Number(event.target.value) : null })
+          }
+          aria-describedby="ping-limit-help"
+        >
+          <option value="">{t.console.pingLimitNone}</option>
+          {PING_LIMITS.map((limit) => (
+            <option key={limit} value={limit}>
+              {t.console.pingLimitMs(limit)}
+            </option>
+          ))}
+        </select>
+        <p id="ping-limit-help" className="field__help">
+          {t.console.pingLimitHelp}
+        </p>
+      </div>
 
       <Choice<HotseatMode>
         label={t.console.hotseatLabel}

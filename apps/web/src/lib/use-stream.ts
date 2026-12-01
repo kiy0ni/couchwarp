@@ -67,6 +67,8 @@ export function useStream(
   const [gameClosed, setGameClosed] = useState(false)
   /** The host paused the game: the picture is frozen and input goes nowhere. */
   const [halted, setHalted] = useState(false)
+  /** Seconds before this player watches, their latency being over the host's limit. */
+  const [pingWarning, setPingWarning] = useState<number | null>(null)
   /** The browser refused to start the sound without a click; the picture plays muted. */
   const [soundBlocked, setSoundBlocked] = useState(false)
   /** Whether controllers reach the game. Unknown (null) until the host says. */
@@ -137,6 +139,9 @@ export function useStream(
             break
           case 'halted':
             setHalted(message.halted)
+            break
+          case 'ping-warning':
+            setPingWarning(message.secondsLeft)
             break
           case 'host-stats':
             hostMs = message.medianMs
@@ -276,6 +281,7 @@ export function useStream(
     paused,
     gameClosed,
     halted,
+    pingWarning,
     virtualPads,
     soundBlocked,
     enableSound,
